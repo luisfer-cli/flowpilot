@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "skills": {
+    "flutter-ui-design": {
+      "source": "thienqo/flutter-skills",
+      "ref": "v0.16.0",
+      "sourceType": "github",
+      "skillPath": "skills/flutter-ui-design/SKILL.md",
+      "computedHash": "dd4c1a032b1d12d39ec0b1c648fdd2bea97673de663f74bde9eab2bf70e20881"
+    }
+  }
+}
