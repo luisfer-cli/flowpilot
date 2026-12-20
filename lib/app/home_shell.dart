@@ -57,9 +57,20 @@ class HomeShell extends StatelessWidget {
                     index,
                     initialLocation: index == navigationShell.currentIndex,
                   ),
-                  leading: const Padding(
-                    padding: EdgeInsets.only(top: 12, bottom: 20),
-                    child: Icon(Icons.auto_awesome_motion_outlined),
+                  leading: Padding(
+                    padding: const EdgeInsets.only(top: 16, bottom: 28),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.auto_awesome_motion_outlined,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    ),
                   ),
                   destinations: [
                     for (final item in destinations)
@@ -82,21 +93,72 @@ class HomeShell extends StatelessWidget {
         builder: (context, constraints) {
           if (constraints.maxWidth >= 840) return const SizedBox.shrink();
           return NavigationBar(
-            selectedIndex: navigationShell.currentIndex,
-            onDestinationSelected: (index) => navigationShell.goBranch(
-              index,
-              initialLocation: index == navigationShell.currentIndex,
-            ),
+            selectedIndex: navigationShell.currentIndex < 4
+                ? navigationShell.currentIndex
+                : 4,
+            onDestinationSelected: (index) {
+              if (index == 4) {
+                _showMore(context, destinations);
+              } else {
+                navigationShell.goBranch(
+                  index,
+                  initialLocation: index == navigationShell.currentIndex,
+                );
+              }
+            },
             destinations: [
-              for (final item in destinations)
+              for (final item in destinations.take(4))
                 NavigationDestination(
                   icon: Icon(item.icon),
                   selectedIcon: Icon(item.selected),
                   label: item.label,
                 ),
+              NavigationDestination(
+                icon: const Icon(Icons.more_horiz),
+                selectedIcon: const Icon(Icons.more_horiz),
+                label: Localizations.localeOf(context).languageCode == 'en'
+                    ? 'More'
+                    : 'Más',
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _showMore(
+    BuildContext context,
+    List<({IconData icon, IconData selected, String label})> destinations,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var index = 4; index < destinations.length; index++)
+                ListTile(
+                  leading: Icon(destinations[index].icon),
+                  title: Text(destinations[index].label),
+                  selected: navigationShell.currentIndex == index,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    navigationShell.goBranch(
+                      index,
+                      initialLocation: index == navigationShell.currentIndex,
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -107,7 +169,11 @@ class HomeShell extends StatelessWidget {
       return FloatingActionButton.extended(
         onPressed: () => goToTaskEdit(context),
         icon: const Icon(Icons.add),
-        label: const Text('Nueva tarea'),
+        label: Text(
+          Localizations.localeOf(context).languageCode == 'en'
+              ? 'New task'
+              : 'Nueva tarea',
+        ),
       );
     }
     return const SizedBox.shrink();

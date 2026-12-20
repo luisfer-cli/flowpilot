@@ -252,30 +252,19 @@ class _TaskSelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tasks = ref.watch(activeTasksProvider).valueOrNull ?? const <Task>[];
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: DropdownButtonFormField<String?>(
-          initialValue: state.taskId,
-          decoration: const InputDecoration(
-            labelText: 'Tarea de foco',
-            border: InputBorder.none,
+    return DropdownButtonFormField<String?>(
+      initialValue: state.taskId,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Tarea de foco'),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('Sin tarea')),
+        for (final t in tasks)
+          DropdownMenuItem(
+            value: t.id,
+            child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Sin tarea')),
-            for (final t in tasks)
-              DropdownMenuItem(
-                value: t.id,
-                child: Text(
-                  t.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-          ],
-          onChanged: (v) => controller.setTask(v),
-        ),
-      ),
+      ],
+      onChanged: (v) => controller.setTask(v),
     );
   }
 }
@@ -372,23 +361,19 @@ class _CategorySelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categories =
         ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: DropdownButtonFormField<String?>(
-          initialValue: state.categoryId,
-          decoration: const InputDecoration(
-            labelText: 'Actividad',
-            border: InputBorder.none,
+    return DropdownButtonFormField<String?>(
+      initialValue: state.categoryId,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Actividad'),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('Sin categoría')),
+        for (final category in categories)
+          DropdownMenuItem(
+            value: category.id,
+            child: Text(category.name, overflow: TextOverflow.ellipsis),
           ),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Sin categoría')),
-            for (final category in categories)
-              DropdownMenuItem(value: category.id, child: Text(category.name)),
-          ],
-          onChanged: controller.setCategory,
-        ),
-      ),
+      ],
+      onChanged: controller.setCategory,
     );
   }
 }

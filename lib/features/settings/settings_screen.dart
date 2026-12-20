@@ -96,84 +96,95 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Card(
             child: Column(
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: settings.languageCode,
-                  decoration: InputDecoration(
-                    labelText: l10n.language,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: settings.languageCode,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: l10n.language),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'es',
+                            child: Text(l10n.spanish),
+                          ),
+                          DropdownMenuItem(
+                            value: 'en',
+                            child: Text(l10n.english),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .update(
+                                (current) =>
+                                    current.copyWith(languageCode: value),
+                              );
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<DateFormatPreference>(
+                        initialValue: settings.dateFormat,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: l10n.dateFormat),
+                        items: [
+                          DropdownMenuItem(
+                            value: DateFormatPreference.locale,
+                            child: Text(l10n.accordingToLanguage),
+                          ),
+                          DropdownMenuItem(
+                            value: DateFormatPreference.dayMonthYear,
+                            child: Text('DD/MM/YYYY'),
+                          ),
+                          DropdownMenuItem(
+                            value: DateFormatPreference.monthDayYear,
+                            child: Text('MM/DD/YYYY'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .update(
+                                (current) =>
+                                    current.copyWith(dateFormat: value),
+                              );
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<HourFormatPreference>(
+                        initialValue: settings.hourFormat,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: l10n.hourFormat),
+                        items: [
+                          DropdownMenuItem(
+                            value: HourFormatPreference.locale,
+                            child: Text(l10n.accordingToLanguage),
+                          ),
+                          DropdownMenuItem(
+                            value: HourFormatPreference.h24,
+                            child: Text('24 horas'),
+                          ),
+                          DropdownMenuItem(
+                            value: HourFormatPreference.h12,
+                            child: Text('12 horas'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .update(
+                                (current) =>
+                                    current.copyWith(hourFormat: value),
+                              );
+                        },
+                      ),
+                    ],
                   ),
-                  items: [
-                    DropdownMenuItem(value: 'es', child: Text(l10n.spanish)),
-                    DropdownMenuItem(value: 'en', child: Text(l10n.english)),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    ref
-                        .read(appSettingsProvider.notifier)
-                        .update(
-                          (current) => current.copyWith(languageCode: value),
-                        );
-                  },
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<DateFormatPreference>(
-                  initialValue: settings.dateFormat,
-                  decoration: InputDecoration(
-                    labelText: l10n.dateFormat,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 16),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: DateFormatPreference.locale,
-                      child: Text(l10n.accordingToLanguage),
-                    ),
-                    DropdownMenuItem(
-                      value: DateFormatPreference.dayMonthYear,
-                      child: Text('DD/MM/YYYY'),
-                    ),
-                    DropdownMenuItem(
-                      value: DateFormatPreference.monthDayYear,
-                      child: Text('MM/DD/YYYY'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    ref
-                        .read(appSettingsProvider.notifier)
-                        .update(
-                          (current) => current.copyWith(dateFormat: value),
-                        );
-                  },
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<HourFormatPreference>(
-                  initialValue: settings.hourFormat,
-                  decoration: InputDecoration(
-                    labelText: l10n.hourFormat,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 16),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: HourFormatPreference.locale,
-                      child: Text(l10n.accordingToLanguage),
-                    ),
-                    DropdownMenuItem(
-                      value: HourFormatPreference.h24,
-                      child: Text('24 horas'),
-                    ),
-                    DropdownMenuItem(
-                      value: HourFormatPreference.h12,
-                      child: Text('12 horas'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    ref
-                        .read(appSettingsProvider.notifier)
-                        .update(
-                          (current) => current.copyWith(hourFormat: value),
-                        );
-                  },
                 ),
                 const SizedBox(height: 10),
                 SwitchListTile(

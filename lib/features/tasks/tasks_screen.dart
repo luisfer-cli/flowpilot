@@ -50,6 +50,50 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
             return CustomScrollView(
               slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          Localizations.localeOf(context).languageCode == 'en'
+                              ? 'YOUR SPACE'
+                              : 'TU ESPACIO',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.4,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          Localizations.localeOf(context).languageCode == 'en'
+                              ? 'Tasks'
+                              : 'Tareas',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          Localizations.localeOf(context).languageCode == 'en'
+                              ? 'Make room for what matters.'
+                              : 'Haz espacio para lo que importa.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 SliverToBoxAdapter(child: _buildFilters(statuses, counts)),
                 if (_query.isNotEmpty)
                   SliverPadding(
@@ -69,13 +113,26 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                     hasScrollBody: false,
                     child: EmptyState(
                       icon: Icons.task_alt,
-                      title: 'Sin tareas',
-                      subtitle: 'Toca el botón + para crear una tarea',
-                      action: FilledButton.icon(
-                        onPressed: () => goToTaskEdit(context),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Nueva tarea'),
-                      ),
+                      title: _query.isNotEmpty || _selectedStatus != null
+                          ? 'Sin resultados'
+                          : 'Sin tareas',
+                      subtitle: _query.isNotEmpty || _selectedStatus != null
+                          ? 'Prueba con otra búsqueda o filtro.'
+                          : 'Empieza por añadir algo que quieras lograr.',
+                      action: _query.isNotEmpty || _selectedStatus != null
+                          ? TextButton(
+                              onPressed: () => setState(() {
+                                _search.clear();
+                                _query = '';
+                                _selectedStatus = null;
+                              }),
+                              child: const Text('Limpiar filtros'),
+                            )
+                          : FilledButton.icon(
+                              onPressed: () => goToTaskEdit(context),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Nueva tarea'),
+                            ),
                     ),
                   )
                 else
@@ -145,7 +202,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         children: [
           SectionHeader(status.name, trailing: Text('${tasks.length}')),
           const SizedBox(height: 6),
-          for (final task in tasks) TaskCard(task: task),
+          for (final task in tasks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TaskCard(task: task),
+            ),
         ],
       ),
     );

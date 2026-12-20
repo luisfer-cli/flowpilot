@@ -111,6 +111,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
         const SizedBox(height: 10),
         DropdownButtonFormField<String?>(
           initialValue: selectedCategoryId,
+          isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'Categoría del reporte',
             prefixIcon: Icon(Icons.label_outline),
@@ -121,7 +122,10 @@ class _StatsViewState extends ConsumerState<StatsView> {
               child: Text('Todas las categorías'),
             ),
             for (final category in categories)
-              DropdownMenuItem(value: category.id, child: Text(category.name)),
+              DropdownMenuItem(
+                value: category.id,
+                child: Text(category.name, overflow: TextOverflow.ellipsis),
+              ),
           ],
           onChanged: (value) => setState(() => _categoryId = value),
         ),

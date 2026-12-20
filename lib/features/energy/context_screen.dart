@@ -28,11 +28,15 @@ class _ContextViewState extends ConsumerState<ContextView> {
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SectionHeader('Encuentra tu próxima tarea'),
+                const SizedBox(height: 16),
                 DropdownButtonFormField<String?>(
                   initialValue: _contextId,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Contexto'),
                   items: [
                     const DropdownMenuItem(
@@ -41,28 +45,27 @@ class _ContextViewState extends ConsumerState<ContextView> {
                     ),
                     for (final c
                         in contextsAsync.valueOrNull ?? const <Context>[])
-                      DropdownMenuItem(value: c.id, child: Text(c.name)),
+                      DropdownMenuItem(
+                        value: c.id,
+                        child: Text(c.name, overflow: TextOverflow.ellipsis),
+                      ),
                   ],
                   onChanged: (v) => setState(() => _contextId = v),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Text('Tiempo disponible:'),
-                    const SizedBox(width: 8),
-                    DropdownButton<int>(
-                      value: _availableMinutes,
-                      items: const [
-                        DropdownMenuItem(value: 10, child: Text('10 min')),
-                        DropdownMenuItem(value: 20, child: Text('20 min')),
-                        DropdownMenuItem(value: 30, child: Text('30 min')),
-                        DropdownMenuItem(value: 60, child: Text('1 h')),
-                        DropdownMenuItem(value: 120, child: Text('2 h')),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _availableMinutes = v ?? 20),
-                    ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: _availableMinutes,
+                  decoration: const InputDecoration(
+                    labelText: 'Tiempo disponible',
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 10, child: Text('10 min')),
+                    DropdownMenuItem(value: 20, child: Text('20 min')),
+                    DropdownMenuItem(value: 30, child: Text('30 min')),
+                    DropdownMenuItem(value: 60, child: Text('1 h')),
+                    DropdownMenuItem(value: 120, child: Text('2 h')),
                   ],
+                  onChanged: (v) => setState(() => _availableMinutes = v ?? 20),
                 ),
               ],
             ),

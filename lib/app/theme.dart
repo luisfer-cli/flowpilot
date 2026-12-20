@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const seed = Color(0xFF3A6EA5);
+  static const seed = Color(0xFF386B68);
 
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(seedColor: seed);
+    final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
+      surface: const Color(0xFFF7F8F5),
+      surfaceContainerLow: Colors.white,
+    );
     return _base(scheme).copyWith(brightness: Brightness.light);
   }
 
@@ -12,7 +15,7 @@ class AppTheme {
     final scheme = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: Brightness.dark,
-    );
+    ).copyWith(surface: const Color(0xFF111A19));
     return _base(scheme).copyWith(brightness: Brightness.dark);
   }
 
@@ -32,6 +35,8 @@ class AppTheme {
           letterSpacing: -0.2,
         ),
         titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        bodyLarge: text.bodyLarge?.copyWith(height: 1.4),
+        bodyMedium: text.bodyMedium?.copyWith(height: 1.4),
         bodySmall: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       ),
       appBarTheme: AppBarTheme(
@@ -53,37 +58,56 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
         filled: true,
-        fillColor: scheme.surfaceContainerLow,
+        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.48),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
+          horizontal: 16,
+          vertical: 14,
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
         ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
         color: scheme.surfaceContainerLow,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
       ),
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        elevation: 2,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        elevation: 1,
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 76,
-        backgroundColor: scheme.surfaceContainer,
-        indicatorColor: scheme.secondaryContainer,
+        backgroundColor: scheme.surfaceContainerLow,
+        indicatorColor: scheme.primaryContainer,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           return TextStyle(fontWeight: FontWeight.w500, fontSize: 11);
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: scheme.surfaceContainerLow,
-        indicatorColor: scheme.secondaryContainer,
+        indicatorColor: scheme.primaryContainer,
         selectedLabelTextStyle: TextStyle(
           color: scheme.onSecondaryContainer,
           fontWeight: FontWeight.w700,

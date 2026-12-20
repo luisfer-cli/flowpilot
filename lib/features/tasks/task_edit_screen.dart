@@ -390,24 +390,29 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
   }
 
   Widget _energySelector() {
-    return InputDecorator(
-      decoration: const InputDecoration(labelText: 'Energía'),
-      child: Row(
-        children: [
-          for (var e = 1; e <= 5; e++)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: IconButton(
-                visualDensity: VisualDensity.compact,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Energía', style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 2,
+          runSpacing: 2,
+          children: [
+            for (var e = 1; e <= 5; e++)
+              IconButton(
+                tooltip: 'Energía $e de 5',
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+                padding: EdgeInsets.zero,
                 icon: Icon(
                   e <= (_energy ?? 0) ? Icons.bolt : Icons.bolt_outlined,
                   color: e <= (_energy ?? 0) ? Colors.amber.shade700 : null,
                 ),
                 onPressed: () => setState(() => _energy = e),
               ),
-            ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -416,11 +421,15 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
         ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
     return DropdownButtonFormField<String?>(
       initialValue: _categoryId,
+      isExpanded: true,
       decoration: const InputDecoration(labelText: 'Categoría'),
       items: [
         const DropdownMenuItem(value: null, child: Text('Sin categoría')),
         for (final category in categories)
-          DropdownMenuItem(value: category.id, child: Text(category.name)),
+          DropdownMenuItem(
+            value: category.id,
+            child: Text(category.name, overflow: TextOverflow.ellipsis),
+          ),
       ],
       onChanged: (value) => setState(() => _categoryId = value),
     );
@@ -429,6 +438,7 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
   Widget _statusDropdown() {
     return DropdownButtonFormField<String>(
       initialValue: _status ?? kStatusPending,
+      isExpanded: true,
       decoration: const InputDecoration(labelText: 'Estado'),
       items: const [
         DropdownMenuItem(value: kStatusPending, child: Text(kStatusPending)),
@@ -456,11 +466,15 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: DropdownButtonFormField<String>(
         initialValue: selected,
+        isExpanded: true,
         decoration: InputDecoration(labelText: label),
         items: [
           if (items.isNotEmpty)
             for (var i = 0; i < items.length; i++)
-              DropdownMenuItem(value: labels[i], child: Text(labels[i])),
+              DropdownMenuItem(
+                value: labels[i],
+                child: Text(labels[i], overflow: TextOverflow.ellipsis),
+              ),
         ],
         onChanged: items.isEmpty
             ? null
