@@ -248,4 +248,37 @@ void main() {
     await tester.pumpAndSettle();
     await db.close();
   });
+
+  testWidgets('settings can disable notifications', (tester) async {
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const FlowPilotApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Configuración').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Notificaciones'), findsOneWidget);
+    await tester.tap(find.text('Notificaciones'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.ancestor(
+              of: find.text('Notificaciones'),
+              matching: find.byType(SwitchListTile),
+            ),
+          )
+          .value,
+      isFalse,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
 }

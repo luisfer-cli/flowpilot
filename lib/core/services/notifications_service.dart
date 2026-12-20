@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -25,7 +26,7 @@ class NotificationsService {
         linux: const LinuxInitializationSettings(defaultActionName: 'Abrir'),
       );
       await _plugin.initialize(settings: settings);
-      await _requestPermissions();
+      if (await _enabled()) await _requestPermissions();
       _initialized = true;
     } catch (e) {
       debugPrint('Notifications disabled: $e');
@@ -65,7 +66,7 @@ class NotificationsService {
     required String title,
     required String body,
   }) async {
-    if (!_initialized) return;
+    if (!_initialized || !await _enabled()) return;
     try {
       await _plugin.show(
         id: id,
@@ -84,7 +85,7 @@ class NotificationsService {
     required String body,
     required DateTime at,
   }) async {
-    if (!_initialized) return;
+    if (!_initialized || !await _enabled()) return;
     try {
       final when = tz.TZDateTime.from(at, tz.local);
       await _plugin.zonedSchedule(
@@ -116,5 +117,10 @@ class NotificationsService {
     } catch (e) {
       debugPrint('CancelAll failed: $e');
     }
+  }
+
+  Future<bool> _enabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool('notifications_enabled') ?? true;
   }
 }

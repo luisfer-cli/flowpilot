@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SettingsService {
   static const _appSettingsKey = 'app_settings_v1';
   static const _themeKey = 'theme_mode';
+  static const notificationsEnabledKey = 'notifications_enabled';
   static const _apiKeyKey = 'openrouter_api_key';
   static const _apiKeyFallbackKey = 'openrouter_api_key_fallback';
 
@@ -49,6 +50,7 @@ class SettingsService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_appSettingsKey, jsonEncode(settings.toJson()));
     await prefs.setString(_themeKey, settings.themeMode.name);
+    await prefs.setBool(notificationsEnabledKey, settings.notificationsEnabled);
   }
 
   Future<void> setThemeMode(String mode) async {
@@ -122,6 +124,7 @@ class AppSettings {
     this.dateFormat = DateFormatPreference.locale,
     this.hourFormat = HourFormatPreference.locale,
     this.weekStartsMonday = true,
+    this.notificationsEnabled = true,
   });
 
   final String languageCode;
@@ -129,6 +132,7 @@ class AppSettings {
   final DateFormatPreference dateFormat;
   final HourFormatPreference hourFormat;
   final bool weekStartsMonday;
+  final bool notificationsEnabled;
 
   AppSettings copyWith({
     String? languageCode,
@@ -136,6 +140,7 @@ class AppSettings {
     DateFormatPreference? dateFormat,
     HourFormatPreference? hourFormat,
     bool? weekStartsMonday,
+    bool? notificationsEnabled,
   }) {
     return AppSettings(
       languageCode: languageCode ?? this.languageCode,
@@ -143,6 +148,7 @@ class AppSettings {
       dateFormat: dateFormat ?? this.dateFormat,
       hourFormat: hourFormat ?? this.hourFormat,
       weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     );
   }
 
@@ -152,6 +158,7 @@ class AppSettings {
     'dateFormat': dateFormat.name,
     'hourFormat': hourFormat.name,
     'weekStartsMonday': weekStartsMonday,
+    'notificationsEnabled': notificationsEnabled,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -161,6 +168,7 @@ class AppSettings {
       dateFormat: _dateFormat(json['dateFormat'] as String?),
       hourFormat: _hourFormat(json['hourFormat'] as String?),
       weekStartsMonday: json['weekStartsMonday'] as bool? ?? true,
+      notificationsEnabled: json['notificationsEnabled'] as bool? ?? true,
     );
   }
 

@@ -196,6 +196,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         (current) => current.copyWith(weekStartsMonday: value),
                       ),
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('Notificaciones'),
+                  subtitle: const Text('Pomodoros y recordatorios'),
+                  value: settings.notificationsEnabled,
+                  onChanged: (value) => ref
+                      .read(appSettingsProvider.notifier)
+                      .update(
+                        (current) =>
+                            current.copyWith(notificationsEnabled: value),
+                      ),
+                ),
               ],
             ),
           ),
