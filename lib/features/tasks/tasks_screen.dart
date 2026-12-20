@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../data/local/database.dart';
 import '../../shared/widgets.dart';
@@ -30,6 +31,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   _TaskView _view = _TaskView.today;
   final _search = TextEditingController();
   String _query = '';
+  String? _categoryId;
+  int? _priorityFilter;
 
   @override
   void dispose() {
@@ -179,6 +182,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   Widget _buildFilters(List<Task> tasks) {
+    final categories =
+        ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
     final chips = <Widget>[
       Padding(
         padding: const EdgeInsets.only(right: 6),
@@ -195,6 +200,31 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             label: Text('${view.label} (${_countFor(tasks, view)})'),
             selected: _view == view,
             onSelected: (_) => setState(() => _view = view),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: FilterChip(
+          avatar: const Icon(Icons.flag_outlined, size: 16),
+          label: const Text('Prioridad alta'),
+          selected: _priorityFilter == 3,
+          onSelected: (selected) =>
+              setState(() => _priorityFilter = selected ? 3 : null),
+        ),
+      ),
+      for (final category in categories)
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: FilterChip(
+            avatar: Icon(
+              Icons.label_outline,
+              size: 16,
+              color: Color(category.color),
+            ),
+            label: Text(category.name),
+            selected: _categoryId == category.id,
+            onSelected: (selected) =>
+                setState(() => _categoryId = selected ? category.id : null),
           ),
         ),
     ];
@@ -217,6 +247,20 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(children: chips),
           ),
+          if (_categoryId != null || _priorityFilter != null) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() {
+                  _categoryId = null;
+                  _priorityFilter = null;
+                }),
+                icon: const Icon(Icons.clear, size: 17),
+                label: const Text('Limpiar filtros avanzados'),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -271,6 +315,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         return t.title.toLowerCase().contains(search) ||
             (t.description?.toLowerCase().contains(search) ?? false);
       }).toList();
+    }
+    if (_categoryId != null) {
+      result = result.where((task) => task.categoryId == _categoryId).toList();
+    }
+    if (_priorityFilter != null) {
+      result = result
+          .where((task) => task.priority >= _priorityFilter!)
+          .toList();
     }
     result.sort((a, b) {
       final dueA = a.dueDate;

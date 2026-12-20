@@ -52,6 +52,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             tooltip: 'Nuevo evento',
             onPressed: () => _addEvent(context),
           ),
+          IconButton(
+            icon: const Icon(Icons.today_outlined),
+            tooltip: 'Ir a hoy',
+            onPressed: () => setState(() {
+              _selectedDate = DateTime.now();
+              _focusedMonth = DateTime.now();
+            }),
+          ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
