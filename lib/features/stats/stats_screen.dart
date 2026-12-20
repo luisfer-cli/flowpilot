@@ -11,7 +11,7 @@ import '../categories/category_manager.dart';
 import '../../data/repositories/reports_repository.dart';
 import 'reports_charts.dart';
 
-enum _Range { today, week, month, custom }
+enum _Range { today, week, month, year, custom }
 
 class StatsView extends ConsumerStatefulWidget {
   const StatsView({super.key});
@@ -22,7 +22,7 @@ class StatsView extends ConsumerStatefulWidget {
 
 class _StatsViewState extends ConsumerState<StatsView> {
   late final DateTime _now = DateTime.now();
-  _Range _range = _Range.today;
+  _Range _range = _Range.year;
   DateTime? _customStart;
   DateTime? _customEnd;
   String? _categoryId;
@@ -47,6 +47,13 @@ class _StatsViewState extends ConsumerState<StatsView> {
         return (
           start: startOfMonth(now),
           end: bounded(DateTime(now.year, now.month + 1, 0, 23, 59, 59)),
+        );
+      case _Range.year:
+        return (
+          start: DateTime(now.year),
+          end: bounded(
+            DateTime(now.year + 1).subtract(const Duration(seconds: 1)),
+          ),
         );
       case _Range.custom:
         return (
@@ -87,8 +94,9 @@ class _StatsViewState extends ConsumerState<StatsView> {
                   ButtonSegment(value: _Range.today, label: Text('Hoy')),
                   ButtonSegment(value: _Range.week, label: Text('Semana')),
                   ButtonSegment(value: _Range.month, label: Text('Mes')),
+                  ButtonSegment(value: _Range.year, label: Text('Año')),
                 ],
-                selected: {_range == _Range.custom ? _Range.today : _range},
+                selected: {_range == _Range.custom ? _Range.year : _range},
                 onSelectionChanged: (selected) => setState(() {
                   _range = selected.first;
                 }),
@@ -154,8 +162,11 @@ class _StatsViewState extends ConsumerState<StatsView> {
         report.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Text('No se pudo cargar el reporte: $error'),
-          data: (snapshot) =>
-              _ReportContent(snapshot: snapshot, category: selectedCategory),
+          data: (snapshot) => _ReportContent(
+            snapshot: snapshot,
+            category: selectedCategory,
+            year: _range == _Range.year ? _now.year : null,
+          ),
         ),
       ],
     );
@@ -217,14 +228,15 @@ class _StatsViewState extends ConsumerState<StatsView> {
 }
 
 class _ReportContent extends StatelessWidget {
-  const _ReportContent({required this.snapshot, this.category});
+  const _ReportContent({required this.snapshot, this.category, this.year});
 
   final ReportsSnapshot snapshot;
   final Category? category;
+  final int? year;
 
   @override
   Widget build(BuildContext context) {
-    return ReportsDashboard(snapshot: snapshot, category: category);
+    return ReportsDashboard(snapshot: snapshot, category: category, year: year);
   }
 }
 

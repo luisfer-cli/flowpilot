@@ -6,10 +6,16 @@ import '../../data/local/database.dart';
 import '../../data/repositories/reports_repository.dart';
 
 class ReportsDashboard extends StatelessWidget {
-  const ReportsDashboard({super.key, required this.snapshot, this.category});
+  const ReportsDashboard({
+    super.key,
+    required this.snapshot,
+    this.category,
+    this.year,
+  });
 
   final ReportsSnapshot snapshot;
   final Category? category;
+  final int? year;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +57,11 @@ class ReportsDashboard extends StatelessWidget {
           title: 'Mapa de consistencia',
           subtitle: 'Tu ritmo diario, como un calendario de contribuciones',
           icon: Icons.grid_view_rounded,
-          child: _ActivityHeatmap(snapshot: snapshot, colors: colors),
+          child: _ActivityHeatmap(
+            snapshot: snapshot,
+            colors: colors,
+            year: year,
+          ),
         ),
         const SizedBox(height: 14),
         _ResponsiveCharts(
@@ -509,10 +519,15 @@ class _DailyActivityChart extends StatelessWidget {
 }
 
 class _ActivityHeatmap extends StatelessWidget {
-  const _ActivityHeatmap({required this.snapshot, required this.colors});
+  const _ActivityHeatmap({
+    required this.snapshot,
+    required this.colors,
+    this.year,
+  });
 
   final ReportsSnapshot snapshot;
   final _ChartColors colors;
+  final int? year;
 
   @override
   Widget build(BuildContext context) {
@@ -525,13 +540,15 @@ class _ActivityHeatmap extends StatelessWidget {
           (snapshot.dailyMinutes[day] ?? 0) +
           (snapshot.dailyTaskCompletions[day] ?? 0) * 10;
     }
-    if (activity.isEmpty) {
-      return const _ChartEmpty(message: 'Aún no hay actividad para mostrar');
-    }
-
     final sorted = activity.keys.toList()..sort();
-    var start = sorted.first;
-    var end = sorted.last;
+    var start = sorted.isEmpty
+        ? DateTime(year ?? DateTime.now().year)
+        : sorted.first;
+    var end = sorted.isEmpty ? start : sorted.last;
+    if (year != null) {
+      start = DateTime(year!);
+      end = DateTime(year! + 1).subtract(const Duration(days: 1));
+    }
     start = start.subtract(Duration(days: start.weekday - 1));
     end = end.add(Duration(days: 7 - end.weekday));
     final totalDays = end.difference(start).inDays + 1;
