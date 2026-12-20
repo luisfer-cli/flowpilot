@@ -153,61 +153,75 @@ class _HabitTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final done = doneAsync.valueOrNull ?? false;
     final streak = streakAsync.valueOrNull ?? 0;
+    final weekAsync = ref.watch(habitCompletionWeekProvider(habit.id));
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
+        child: Column(
           children: [
-            Checkbox(
-              value: done,
-              onChanged: (_) => ref
-                  .read(habitRepositoryProvider)
-                  .toggleCompletion(habit, DateTime.now()),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    habit.name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      decoration: done ? TextDecoration.lineThrough : null,
-                    ),
+            Row(
+              children: [
+                Semantics(
+                  label:
+                      'Marcar ${habit.name} como ${done ? 'pendiente' : 'completado'}',
+                  checked: done,
+                  child: Checkbox(
+                    value: done,
+                    onChanged: (_) => ref
+                        .read(habitRepositoryProvider)
+                        .toggleCompletion(habit, DateTime.now()),
                   ),
-                  const SizedBox(height: 2),
-                  Row(
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.local_fire_department,
-                        size: 14,
-                        color: streak > 0
-                            ? Colors.orange
-                            : theme.colorScheme.outline,
-                      ),
-                      const SizedBox(width: 4),
                       Text(
-                        '$streak días',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
+                        habit.name,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          decoration: done ? TextDecoration.lineThrough : null,
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.local_fire_department,
+                            size: 14,
+                            color: streak > 0
+                                ? Colors.orange
+                                : theme.colorScheme.outline,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$streak días de racha',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.outline,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            PopupMenuButton<String>(
-              onSelected: (v) {
-                if (v == 'delete') {
-                  ref.read(habitRepositoryProvider).delete(habit.id);
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: (v) {
+                    if (v == 'delete') {
+                      ref.read(habitRepositoryProvider).delete(habit.id);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+                  ],
+                ),
               ],
             ),
+            if (weekAsync.hasValue) ...[
+              const SizedBox(height: 8),
+              _HabitWeekStrip(days: weekAsync.value!),
+            ],
           ],
         ),
       ),
@@ -244,3 +258,57 @@ final habitStreakProvider = FutureProvider.family<int, String>((
   if (habit == null) return 0;
   return ref.watch(habitRepositoryProvider).streak(habit);
 });
+
+final habitCompletionWeekProvider = FutureProvider.family<List<bool>, String>((
+  ref,
+  habitId,
+) async {
+  final repository = ref.watch(habitRepositoryProvider);
+  final habit = await repository.watchAll().first.then(
+    (habits) => habits.where((item) => item.id == habitId).firstOrNull,
+  );
+  if (habit == null) return const [];
+  final today = DateTime.now();
+  return Future.wait([
+    for (var offset = 6; offset >= 0; offset--)
+      repository.isDoneOn(
+        habit,
+        DateTime(today.year, today.month, today.day - offset),
+      ),
+  ]);
+});
+
+class _HabitWeekStrip extends StatelessWidget {
+  const _HabitWeekStrip({required this.days});
+
+  final List<bool> days;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const labels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    final today = DateTime.now().weekday;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (var i = 0; i < days.length; i++)
+          Column(
+            children: [
+              Text(
+                labels[(today - days.length + i + 7) % 7],
+                style: theme.textTheme.labelSmall,
+              ),
+              const SizedBox(height: 3),
+              Icon(
+                days[i] ? Icons.check_circle : Icons.circle_outlined,
+                size: 19,
+                color: days[i]
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outlineVariant,
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
