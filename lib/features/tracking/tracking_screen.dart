@@ -9,6 +9,7 @@ import '../../data/local/database.dart';
 import '../../shared/widgets.dart';
 import '../tasks/task_providers.dart';
 import '../categories/category_manager.dart';
+import '../pomodoro/pomodoro_timer.dart';
 
 class TrackingView extends ConsumerStatefulWidget {
   const TrackingView({super.key});
@@ -193,17 +194,29 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
           ),
         );
     if (selected == null) return;
-    await ref
-        .read(timeEntryRepositoryProvider)
-        .startTimer(taskId: selected.taskId, categoryId: selected.categoryId);
+    final controller = ref.read(pomodoroControllerProvider.notifier);
+    controller.setMode(FocusMode.free);
+    controller.setTask(selected.taskId);
+    controller.setCategory(selected.categoryId);
+    controller.start();
   }
 
   Future<void> _stopTimer(TimeEntry entry) async {
-    await ref.read(timeEntryRepositoryProvider).stopTimer(entry.id);
+    final controller = ref.read(pomodoroControllerProvider.notifier);
+    if (controller.isRunning) {
+      await controller.stop();
+    } else {
+      await ref.read(timeEntryRepositoryProvider).stopTimer(entry.id);
+    }
   }
 
   Future<void> _discardEntry(TimeEntry entry) async {
-    await ref.read(timeEntryRepositoryProvider).delete(entry.id);
+    final controller = ref.read(pomodoroControllerProvider.notifier);
+    if (controller.isRunning) {
+      await controller.discard();
+    } else {
+      await ref.read(timeEntryRepositoryProvider).delete(entry.id);
+    }
   }
 
   Future<void> _addManual() async {

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flowpilot/data/local/database.dart';
 import 'package:flowpilot/data/repositories/pomodoro_repository.dart';
+import 'package:flowpilot/data/repositories/time_entry_repository.dart';
 import 'package:flowpilot/features/pomodoro/pomodoro_timer.dart';
 
 void main() {
@@ -60,7 +61,64 @@ void main() {
 
     controller.setTask(null);
     expect(controller.state.taskId, isNull);
+    controller.setCategory('category-1');
+    controller.setCategory(null);
+    expect(controller.state.categoryId, isNull);
 
     controller.dispose();
+  });
+
+  test('free mode tracks time without creating a pomodoro session', () async {
+    final timeRepo = TimeEntryRepository(db);
+    final controller = PomodoroController(repo: repo, timeRepo: timeRepo);
+    await Future<void>.delayed(Duration.zero);
+
+    controller.setMode(FocusMode.free);
+    controller.setTask('task-1');
+    controller.start();
+    await Future<void>.delayed(Duration.zero);
+
+    final running = await timeRepo.watchRunning().first;
+    expect(running?.taskId, 'task-1');
+    expect(running?.source, 'manual');
+
+    await controller.stop();
+    expect(await repo.watchRecent().first, isEmpty);
+    controller.dispose();
+  });
+
+  test('flowmodoro tracks work and proposes a proportional break', () async {
+    final controller = PomodoroController(
+      repo: repo,
+      timeRepo: TimeEntryRepository(db),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    controller.setMode(FocusMode.flowmodoro);
+    controller.start();
+    await Future<void>.delayed(Duration.zero);
+    expect(flowmodoroBreakMinutes(const Duration(minutes: 25)), 5);
+    controller.state = controller.state.copyWith(
+      elapsedSeconds: const Duration(minutes: 25).inSeconds,
+    );
+    await controller.stop();
+
+    expect(controller.state.phase, PomodoroPhase.shortBreak);
+    expect(controller.state.timeLeftSeconds, 5 * 60);
+    expect(controller.state.isRunning, isTrue);
+    controller.dispose();
+  });
+
+  test('starting a new timer closes the previous running entry', () async {
+    final timeRepo = TimeEntryRepository(db);
+    final firstId = await timeRepo.startTimer(taskId: 'first');
+    final secondId = await timeRepo.startTimer(taskId: 'second');
+
+    final entries = await timeRepo.watchAll().first;
+    final first = entries.firstWhere((entry) => entry.id == firstId);
+    final running = await timeRepo.watchRunning().first;
+    expect(first.end, isNotNull);
+    expect(running?.id, secondId);
+    expect(running?.taskId, 'second');
   });
 }

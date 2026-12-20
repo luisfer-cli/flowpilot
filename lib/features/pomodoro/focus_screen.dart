@@ -14,8 +14,8 @@ class FocusScreen extends StatelessWidget {
       title: 'Focus',
       showTitle: false,
       tabs: [
-        (label: 'Pomodoro', icon: Icons.timer, body: PomodoroView()),
-        (label: 'Tracking', icon: Icons.timeline, body: TrackingView()),
+        (label: 'Foco', icon: Icons.center_focus_strong, body: PomodoroView()),
+        (label: 'Registros', icon: Icons.timeline, body: TrackingView()),
       ],
     );
   }

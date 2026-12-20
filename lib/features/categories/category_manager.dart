@@ -40,22 +40,13 @@ class _CategoryManagerDialog extends ConsumerWidget {
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(radius: 10, backgroundColor: color),
                     title: Text(category.name),
-                    trailing: Wrap(
-                      spacing: 0,
-                      children: [
-                        IconButton(
-                          tooltip: 'Editar categoría',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () =>
-                              _editCategory(context, ref, category: category),
-                        ),
-                        IconButton(
-                          tooltip: 'Eliminar categoría',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () =>
-                              _deleteCategory(context, ref, category),
-                        ),
-                      ],
+                    subtitle: const Text('Toca para editar'),
+                    onTap: () =>
+                        _editCategory(context, ref, category: category),
+                    trailing: IconButton(
+                      tooltip: 'Eliminar categoría',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _deleteCategory(context, ref, category),
                     ),
                   );
                 },

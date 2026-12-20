@@ -30,9 +30,15 @@ class TimeEntryRepository {
     String? projectId,
     String? categoryId,
     String source = 'manual',
-  }) {
+  }) async {
+    final current =
+        await (_db.select(_db.timeEntries)
+              ..where((entry) => entry.end.isNull())
+              ..limit(1))
+            .getSingleOrNull();
+    if (current != null) await stopTimer(current.id);
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    return _db
+    await _db
         .into(_db.timeEntries)
         .insert(
           TimeEntriesCompanion.insert(
@@ -43,8 +49,8 @@ class TimeEntryRepository {
             categoryId: Value(categoryId),
             source: Value(source),
           ),
-        )
-        .then((_) => id);
+        );
+    return id;
   }
 
   Future<void> stopTimer(String entryId) async {

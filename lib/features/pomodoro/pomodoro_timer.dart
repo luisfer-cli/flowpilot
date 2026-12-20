@@ -12,6 +12,11 @@ import '../../data/local/database.dart';
 import '../../data/repositories/pomodoro_repository.dart';
 import '../../data/repositories/time_entry_repository.dart';
 
+enum FocusMode { free, pomodoro, flowmodoro }
+
+int flowmodoroBreakMinutes(Duration work) =>
+    (work.inSeconds * 0.2 / 60).ceil().clamp(1, 60);
+
 enum PomodoroPhase { focus, shortBreak, longBreak }
 
 class PomodoroConfig {
@@ -61,6 +66,9 @@ class PomodoroState {
     this.cycleCount = 0,
     this.taskId,
     this.categoryId,
+    this.mode = FocusMode.pomodoro,
+    this.elapsedSeconds = 0,
+    this.phaseTotalSeconds = 25 * 60,
   });
 
   final PomodoroPhase phase;
@@ -69,17 +77,11 @@ class PomodoroState {
   final int cycleCount;
   final String? taskId;
   final String? categoryId;
+  final FocusMode mode;
+  final int elapsedSeconds;
+  final int phaseTotalSeconds;
 
-  int get totalSeconds {
-    switch (phase) {
-      case PomodoroPhase.focus:
-        return 25 * 60;
-      case PomodoroPhase.shortBreak:
-        return 5 * 60;
-      case PomodoroPhase.longBreak:
-        return 20 * 60;
-    }
-  }
+  int get totalSeconds => phaseTotalSeconds;
 
   PomodoroState copyWith({
     PomodoroPhase? phase,
@@ -89,6 +91,10 @@ class PomodoroState {
     String? taskId,
     bool clearTask = false,
     String? categoryId,
+    bool clearCategory = false,
+    FocusMode? mode,
+    int? elapsedSeconds,
+    int? phaseTotalSeconds,
   }) {
     return PomodoroState(
       phase: phase ?? this.phase,
@@ -96,7 +102,10 @@ class PomodoroState {
       isRunning: isRunning ?? this.isRunning,
       cycleCount: cycleCount ?? this.cycleCount,
       taskId: clearTask ? null : (taskId ?? this.taskId),
-      categoryId: categoryId ?? this.categoryId,
+      categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
+      mode: mode ?? this.mode,
+      elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
+      phaseTotalSeconds: phaseTotalSeconds ?? this.phaseTotalSeconds,
     );
   }
 }
@@ -119,11 +128,17 @@ class PomodoroController extends StateNotifier<PomodoroState> {
   void Function(PomodoroPhase completed)? onPhaseComplete;
 
   PomodoroConfig get config => _config;
+  bool get isRunning => state.isRunning;
 
   Future<void> _loadConfig() async {
     _config = await PomodoroConfig.load();
     if (!state.isRunning) {
-      state = state.copyWith(timeLeftSeconds: _config.focusMinutes * 60);
+      state = state.copyWith(
+        timeLeftSeconds: _config.focusMinutes * 60,
+        phaseTotalSeconds: state.mode == FocusMode.pomodoro
+            ? _config.focusMinutes * 60
+            : 0,
+      );
     }
   }
 
@@ -131,7 +146,12 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     _config = config;
     await config.save();
     if (!state.isRunning) {
-      state = state.copyWith(timeLeftSeconds: _config.focusMinutes * 60);
+      state = state.copyWith(
+        timeLeftSeconds: _config.focusMinutes * 60,
+        phaseTotalSeconds: state.mode == FocusMode.pomodoro
+            ? _config.focusMinutes * 60
+            : 0,
+      );
     }
   }
 
@@ -139,13 +159,33 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     state = state.copyWith(taskId: taskId, clearTask: taskId == null);
   }
 
+  void setMode(FocusMode mode) {
+    if (state.isRunning) return;
+    state = state.copyWith(
+      mode: mode,
+      phase: PomodoroPhase.focus,
+      timeLeftSeconds: _config.focusMinutes * 60,
+      elapsedSeconds: 0,
+      phaseTotalSeconds: mode == FocusMode.pomodoro
+          ? _config.focusMinutes * 60
+          : 0,
+    );
+  }
+
   void setCategory(String? categoryId) {
-    state = state.copyWith(categoryId: categoryId);
+    state = state.copyWith(
+      categoryId: categoryId,
+      clearCategory: categoryId == null,
+    );
   }
 
   void start() {
     if (state.isRunning) return;
-    if (state.phase != PomodoroPhase.focus ||
+    if (state.mode != FocusMode.pomodoro) {
+      if (state.phase != PomodoroPhase.focus) {
+        _beginPhase(PomodoroPhase.focus);
+      }
+    } else if (state.phase != PomodoroPhase.focus ||
         state.timeLeftSeconds >= state.totalSeconds) {
       _beginPhase(PomodoroPhase.focus);
     }
@@ -175,6 +215,21 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     _ticker?.cancel();
     _ticker = null;
     _stopTracker();
+    if (state.mode == FocusMode.flowmodoro &&
+        state.phase == PomodoroPhase.focus &&
+        state.elapsedSeconds > 0) {
+      final breakMinutes = flowmodoroBreakMinutes(
+        Duration(seconds: state.elapsedSeconds),
+      );
+      _beginPhase(PomodoroPhase.shortBreak);
+      state = state.copyWith(
+        timeLeftSeconds: breakMinutes * 60,
+        isRunning: true,
+        phaseTotalSeconds: breakMinutes * 60,
+      );
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+      return;
+    }
     if (_sessionId != null && state.phase == PomodoroPhase.focus) {
       final elapsed = DateTime.now().difference(_sessionStart!);
       final abandoned = elapsed.inMinutes < (_config.focusMinutes / 2);
@@ -194,6 +249,31 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       phase: PomodoroPhase.focus,
       timeLeftSeconds: _config.focusMinutes * 60,
       isRunning: false,
+      elapsedSeconds: 0,
+      phaseTotalSeconds: state.mode == FocusMode.pomodoro
+          ? _config.focusMinutes * 60
+          : 0,
+    );
+  }
+
+  Future<void> discard() async {
+    _ticker?.cancel();
+    _ticker = null;
+    final entryId = _trackerEntryId;
+    _trackerEntryId = null;
+    if (entryId != null && timeRepo != null) {
+      await timeRepo!.delete(entryId);
+    }
+    _sessionId = null;
+    _sessionStart = null;
+    state = state.copyWith(
+      phase: PomodoroPhase.focus,
+      timeLeftSeconds: _config.focusMinutes * 60,
+      isRunning: false,
+      elapsedSeconds: 0,
+      phaseTotalSeconds: state.mode == FocusMode.pomodoro
+          ? _config.focusMinutes * 60
+          : 0,
     );
   }
 
@@ -213,6 +293,11 @@ class PomodoroController extends StateNotifier<PomodoroState> {
   }
 
   void _tick() {
+    if (state.mode != FocusMode.pomodoro &&
+        state.phase == PomodoroPhase.focus) {
+      state = state.copyWith(elapsedSeconds: state.elapsedSeconds + 1);
+      return;
+    }
     final left = state.timeLeftSeconds - 1;
     if (left <= 0) {
       _completePhase();
@@ -246,6 +331,11 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       phase: phase,
       timeLeftSeconds: seconds,
       isRunning: false,
+      elapsedSeconds: phase == PomodoroPhase.focus ? 0 : state.elapsedSeconds,
+      phaseTotalSeconds:
+          state.mode == FocusMode.pomodoro || phase != PomodoroPhase.focus
+          ? seconds
+          : 0,
     );
   }
 
@@ -292,7 +382,11 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     _trackerEntryId = await timeRepo!.startTimer(
       taskId: state.taskId,
       categoryId: state.categoryId,
-      source: 'pomodoro',
+      source: switch (state.mode) {
+        FocusMode.free => 'manual',
+        FocusMode.pomodoro => 'pomodoro',
+        FocusMode.flowmodoro => 'flowmodoro',
+      },
     );
   }
 
@@ -328,6 +422,38 @@ final pomodoroControllerProvider =
       };
       return controller;
     });
+
+final preferredFocusModeProvider =
+    StateNotifierProvider<PreferredFocusModeNotifier, FocusMode>((ref) {
+      return PreferredFocusModeNotifier();
+    });
+
+class PreferredFocusModeNotifier extends StateNotifier<FocusMode> {
+  PreferredFocusModeNotifier() : super(FocusMode.pomodoro) {
+    _load();
+  }
+
+  static const _key = 'preferred_focus_mode';
+
+  Future<void> _load() async {
+    state = await resolve();
+  }
+
+  Future<FocusMode> resolve() async {
+    final prefs = await SharedPreferences.getInstance();
+    final value = prefs.getString(_key);
+    return FocusMode.values.firstWhere(
+      (mode) => mode.name == value,
+      orElse: () => FocusMode.pomodoro,
+    );
+  }
+
+  Future<void> set(FocusMode mode) async {
+    state = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, mode.name);
+  }
+}
 
 /// Completed pomodoros between two dates.
 final pomodorosDoneBetweenProvider =

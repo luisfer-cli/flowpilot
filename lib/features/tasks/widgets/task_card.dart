@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
@@ -8,6 +9,7 @@ import '../../../core/utils/time_utils.dart';
 import '../../../data/local/database.dart';
 import '../../../shared/widgets.dart';
 import '../../recurrence/recurrence_engine.dart';
+import '../../pomodoro/pomodoro_timer.dart';
 
 class TaskCard extends ConsumerWidget {
   const TaskCard({super.key, required this.task, this.dense = false});
@@ -59,6 +61,25 @@ class TaskCard extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        if (!done)
+                          IconButton(
+                            tooltip: 'Iniciar con ${task.title}',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.play_circle_outline),
+                            onPressed: () async {
+                              final mode = await ref
+                                  .read(preferredFocusModeProvider.notifier)
+                                  .resolve();
+                              final controller = ref.read(
+                                pomodoroControllerProvider.notifier,
+                              );
+                              controller.setMode(mode);
+                              controller.setTask(task.id);
+                              controller.setCategory(task.categoryId);
+                              controller.start();
+                              if (context.mounted) context.go('/pomodoro');
+                            },
+                          ),
                         if (task.priority > 0) ...[
                           const SizedBox(width: 6),
                           Icon(

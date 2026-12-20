@@ -20,8 +20,8 @@ class PomodoroModuleScreen extends StatelessWidget {
     title: 'Foco',
     showTitle: false,
     tabs: [
-      (label: 'Pomodoro', icon: Icons.timer, body: PomodoroView()),
-      (label: 'Tracker', icon: Icons.timelapse, body: TrackingView()),
+      (label: 'Foco', icon: Icons.center_focus_strong, body: PomodoroView()),
+      (label: 'Registros', icon: Icons.timelapse, body: TrackingView()),
     ],
   );
 }
@@ -52,6 +52,11 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
   Widget build(BuildContext context) {
     final controller = ref.watch(pomodoroControllerProvider.notifier);
     final state = ref.watch(pomodoroControllerProvider);
+    ref.listen(preferredFocusModeProvider, (_, mode) {
+      if (!ref.read(pomodoroControllerProvider).isRunning) {
+        controller.setMode(mode);
+      }
+    });
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -71,6 +76,51 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
             ),
           ],
         ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Modo de trabajo · predeterminado',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<FocusMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: FocusMode.free,
+                      icon: Icon(Icons.timer_outlined),
+                      label: Text('Libre'),
+                    ),
+                    ButtonSegment(
+                      value: FocusMode.pomodoro,
+                      icon: Icon(Icons.hourglass_top),
+                      label: Text('Pomodoro'),
+                    ),
+                    ButtonSegment(
+                      value: FocusMode.flowmodoro,
+                      icon: Icon(Icons.waves),
+                      label: Text('Flow'),
+                    ),
+                  ],
+                  selected: {state.mode},
+                  onSelectionChanged: state.isRunning
+                      ? null
+                      : (selection) {
+                          final mode = selection.first;
+                          controller.setMode(mode);
+                          ref
+                              .read(preferredFocusModeProvider.notifier)
+                              .set(mode);
+                        },
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         _TimerCard(state: state, controller: controller),
         const SizedBox(height: 16),
         _TaskSelector(state: state, controller: controller),
@@ -111,16 +161,26 @@ class _TimerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final phase = state.phase;
-    final phaseLabel = switch (phase) {
-      PomodoroPhase.focus => 'Foco',
-      PomodoroPhase.shortBreak => 'Descanso corto',
-      PomodoroPhase.longBreak => 'Descanso largo',
-    };
+    final phaseLabel = state.mode == FocusMode.free
+        ? 'Tiempo libre'
+        : state.mode == FocusMode.flowmodoro
+        ? phase == PomodoroPhase.focus
+              ? 'En flujo'
+              : 'Descanso'
+        : switch (phase) {
+            PomodoroPhase.focus => 'Foco',
+            PomodoroPhase.shortBreak => 'Descanso corto',
+            PomodoroPhase.longBreak => 'Descanso largo',
+          };
     final color = phase == PomodoroPhase.focus
         ? theme.colorScheme.primary
         : Colors.teal;
     final total = state.totalSeconds;
     final progress = total == 0 ? 0.0 : (total - state.timeLeftSeconds) / total;
+    final clockText =
+        state.mode == FocusMode.pomodoro || phase != PomodoroPhase.focus
+        ? _formatSeconds(state.timeLeftSeconds)
+        : _formatSeconds(state.elapsedSeconds);
 
     return Card(
       color: color.withValues(alpha: 0.08),
@@ -146,14 +206,14 @@ class _TimerCard extends StatelessWidget {
                     width: 200,
                     height: 200,
                     child: CircularProgressIndicator(
-                      value: progress,
+                      value: total == 0 ? 0 : progress,
                       strokeWidth: 10,
                       color: color,
                       backgroundColor: color.withValues(alpha: 0.15),
                     ),
                   ),
                   Text(
-                    _formatSeconds(state.timeLeftSeconds),
+                    clockText,
                     style: theme.textTheme.displayMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -212,7 +272,12 @@ class _TimerCard extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: controller.stop,
                     icon: const Icon(Icons.stop),
-                    label: const Text('Detener'),
+                    label: Text(
+                      state.mode == FocusMode.flowmodoro &&
+                              phase == PomodoroPhase.focus
+                          ? 'Terminar foco'
+                          : 'Detener',
+                    ),
                   ),
                 ] else ...[
                   FilledButton.icon(
