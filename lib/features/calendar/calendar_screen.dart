@@ -1209,6 +1209,8 @@ class _WeekView extends ConsumerWidget {
                     [
                       if (openTasks > 0)
                         '$openTasks ${openTasks == 1 ? 'tarea' : 'tareas'}',
+                      if (tasks.isNotEmpty)
+                        tasks.map((task) => task.title).join(' · '),
                       if (events.isNotEmpty)
                         events.map((event) => event.title).join(' · '),
                     ].join(' · '),
@@ -1263,6 +1265,26 @@ class _MonthView extends ConsumerWidget {
       error: (e, _) =>
           EmptyState(icon: Icons.error_outline, title: 'Error', subtitle: '$e'),
       data: (tasks) {
+        final monthStart = DateTime(selectedDate.year, selectedDate.month);
+        final monthEnd = DateTime(
+          selectedDate.year,
+          selectedDate.month + 1,
+        ).subtract(const Duration(microseconds: 1));
+        final monthTasks = tasks.where((task) {
+          final start = task.startDate;
+          final due = task.dueDate;
+          return !task.isArchived &&
+              ((start != null &&
+                      !start.isBefore(monthStart) &&
+                      !start.isAfter(monthEnd)) ||
+                  (due != null &&
+                      !due.isBefore(monthStart) &&
+                      !due.isAfter(monthEnd)) ||
+                  (start != null &&
+                      due != null &&
+                      start.isBefore(monthStart) &&
+                      !due.isBefore(monthStart)));
+        }).toList();
         final daysWithTasks = <int>{};
         final daysWithEvents = <int>{
           for (final event
@@ -1271,49 +1293,100 @@ class _MonthView extends ConsumerWidget {
         };
         for (final t in tasks) {
           if (t.dueDate != null) daysWithTasks.add(dayKey(t.dueDate!));
+          if (t.startDate != null) daysWithTasks.add(dayKey(t.startDate!));
         }
+        final groupedTasks = <DateTime, List<Task>>{};
+        for (final task in monthTasks) {
+          final taskDay = task.dueDate ?? task.startDate;
+          if (taskDay == null) continue;
+          final day = DateTime(taskDay.year, taskDay.month, taskDay.day);
+          groupedTasks.putIfAbsent(day, () => []).add(task);
+        }
+        final sortedDays = groupedTasks.keys.toList()..sort();
         return SingleChildScrollView(
-          child: TableCalendar(
-            locale: settings.languageCode,
-            firstDay: DateTime(2020),
-            lastDay: DateTime(2035),
-            focusedDay: selectedDate,
-            selectedDayPredicate: (d) => isSameDay(d, selectedDate),
-            calendarFormat: CalendarFormat.month,
-            headerStyle: const HeaderStyle(
-              formatButtonVisible: false,
-              titleCentered: true,
-            ),
-            eventLoader: (d) => [
-              if (daysWithTasks.contains(dayKey(d))) 'task',
-              if (daysWithEvents.contains(dayKey(d))) 'event',
-            ],
-            calendarBuilders: CalendarBuilders<String>(
-              markerBuilder: (context, day, markers) {
-                if (markers.isEmpty) return null;
-                return Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (markers.contains('event'))
-                        _CalendarSignal(
-                          color: Theme.of(context).colorScheme.primary,
-                          icon: Icons.event,
-                        ),
-                      if (markers.contains('task')) ...[
-                        if (markers.contains('event')) const SizedBox(width: 3),
-                        _CalendarSignal(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          icon: Icons.flag,
-                        ),
-                      ],
-                    ],
+          padding: const EdgeInsets.only(bottom: 96),
+          child: Column(
+            children: [
+              TableCalendar(
+                locale: settings.languageCode,
+                firstDay: DateTime(2020),
+                lastDay: DateTime(2035),
+                focusedDay: selectedDate,
+                selectedDayPredicate: (d) => isSameDay(d, selectedDate),
+                calendarFormat: CalendarFormat.month,
+                headerStyle: const HeaderStyle(
+                  formatButtonVisible: false,
+                  titleCentered: true,
+                ),
+                eventLoader: (d) => [
+                  if (daysWithTasks.contains(dayKey(d))) 'task',
+                  if (daysWithEvents.contains(dayKey(d))) 'event',
+                ],
+                calendarBuilders: CalendarBuilders<String>(
+                  markerBuilder: (context, day, markers) {
+                    if (markers.isEmpty) return null;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (markers.contains('event'))
+                            _CalendarSignal(
+                              color: Theme.of(context).colorScheme.primary,
+                              icon: Icons.event,
+                            ),
+                          if (markers.contains('task')) ...[
+                            if (markers.contains('event'))
+                              const SizedBox(width: 3),
+                            _CalendarSignal(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              icon: Icons.flag,
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                onDaySelected: (selected, focused) => onSelectDay(selected),
+              ),
+              if (sortedDays.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: SectionHeader(
+                    'Tareas del mes',
+                    icon: Icons.task_alt_rounded,
+                    trailing: Text('${monthTasks.length}'),
                   ),
-                );
-              },
-            ),
-            onDaySelected: (selected, focused) => onSelectDay(selected),
+                ),
+                for (final day in sortedDays)
+                  Card(
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        radius: 18,
+                        child: Text('${day.day}'),
+                      ),
+                      title: Text(formatDate(day)),
+                      subtitle: Text(
+                        groupedTasks[day]!
+                            .map((task) => task.title)
+                            .join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => onSelectDay(day),
+                    ),
+                  ),
+              ] else
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('No hay tareas planificadas este mes'),
+                ),
+            ],
           ),
         );
       },
