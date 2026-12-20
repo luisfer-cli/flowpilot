@@ -51,6 +51,13 @@ final tasksForDayProvider = StreamProvider.family<List<Task>, DateTime>(
   (ref, date) => ref.watch(taskRepositoryProvider).watchForDay(date),
 );
 
+final tasksForRangeProvider =
+    StreamProvider.family<List<Task>, ({DateTime start, DateTime end})>(
+      (ref, range) => ref
+          .watch(taskRepositoryProvider)
+          .watchForRange(range.start, range.end),
+    );
+
 final subtasksProvider = StreamProvider.family<List<Task>, String>(
   (ref, taskId) => ref.watch(taskRepositoryProvider).watchSubtasks(taskId),
 );

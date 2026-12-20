@@ -137,6 +137,22 @@ class TaskRepository {
         .watch();
   }
 
+  Stream<List<Task>> watchForRange(DateTime start, DateTime end) {
+    final rangeStart = startOfDay(start);
+    final rangeEnd = endOfDay(end);
+    return (_db.select(_db.tasks)
+          ..where(
+            (t) =>
+                t.isArchived.equals(false) &
+                ((t.startDate.isBetweenValues(rangeStart, rangeEnd)) |
+                    (t.dueDate.isBetweenValues(rangeStart, rangeEnd)) |
+                    (t.startDate.isSmallerThanValue(rangeStart) &
+                        t.dueDate.isBiggerOrEqualValue(rangeStart))),
+          )
+          ..orderBy([(t) => OrderingTerm(expression: t.startDate)]))
+        .watch();
+  }
+
   Future<List<Task>> getByProject(String projectId) {
     return (_db.select(
       _db.tasks,

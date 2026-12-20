@@ -35,8 +35,8 @@ class _FlowPilotAppState extends ConsumerState<FlowPilotApp> {
       locale: Locale(settings.languageCode),
       supportedLocales: const [Locale('es'), Locale('en')],
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(compact: settings.compactMode),
+      darkTheme: AppTheme.dark(compact: settings.compactMode),
       themeMode: settings.themeMode,
       routerConfig: router,
       builder: (context, child) {

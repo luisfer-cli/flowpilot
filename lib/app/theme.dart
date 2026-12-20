@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const seed = Color(0xFF386B68);
 
-  static ThemeData light() {
+  static ThemeData light({bool compact = false}) {
     final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
       surface: const Color(0xFFF4F7F6),
       surfaceContainerLow: Colors.white,
@@ -11,10 +11,13 @@ class AppTheme {
       surfaceContainerHighest: const Color(0xFFE7EEEB),
       outlineVariant: const Color(0xFFD3DEDA),
     );
-    return _base(scheme).copyWith(brightness: Brightness.light);
+    return _base(
+      scheme,
+      compact: compact,
+    ).copyWith(brightness: Brightness.light);
   }
 
-  static ThemeData dark() {
+  static ThemeData dark({bool compact = false}) {
     final scheme =
         ColorScheme.fromSeed(
           seedColor: seed,
@@ -26,10 +29,13 @@ class AppTheme {
           surfaceContainerHighest: const Color(0xFF27312D),
           outlineVariant: const Color(0xFF35413C),
         );
-    return _base(scheme).copyWith(brightness: Brightness.dark);
+    return _base(
+      scheme,
+      compact: compact,
+    ).copyWith(brightness: Brightness.dark);
   }
 
-  static ThemeData _base(ColorScheme scheme) {
+  static ThemeData _base(ColorScheme scheme, {required bool compact}) {
     final text = ThemeData(brightness: scheme.brightness).textTheme;
     return ThemeData(
       useMaterial3: true,
@@ -56,7 +62,7 @@ class AppTheme {
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
         scrolledUnderElevation: 0,
-        toolbarHeight: 68,
+        toolbarHeight: compact ? 60 : 68,
         elevation: 0,
         titleTextStyle: TextStyle(
           color: scheme.onSurface,
@@ -87,9 +93,9 @@ class AppTheme {
         ),
         filled: true,
         fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.48),
-        contentPadding: const EdgeInsets.symmetric(
+        contentPadding: EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 15,
+          vertical: compact ? 11 : 15,
         ),
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
@@ -102,7 +108,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(compact ? 16 : 20),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
         ),
         color: scheme.surfaceContainerLow,
@@ -164,7 +170,7 @@ class AppTheme {
         extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 72,
+        height: compact ? 64 : 72,
         backgroundColor: scheme.surfaceContainerLow,
         indicatorColor: scheme.primaryContainer,
         elevation: 0,

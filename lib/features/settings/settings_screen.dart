@@ -208,6 +208,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             current.copyWith(notificationsEnabled: value),
                       ),
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.density_medium_rounded),
+                  title: const Text('Modo compacto'),
+                  subtitle: const Text(
+                    'Reduce espacios para ver más contenido',
+                  ),
+                  value: settings.compactMode,
+                  onChanged: (value) => ref
+                      .read(appSettingsProvider.notifier)
+                      .update(
+                        (current) => current.copyWith(compactMode: value),
+                      ),
+                ),
               ],
             ),
           ),

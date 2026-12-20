@@ -191,8 +191,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   DropdownMenuItem(value: 120, child: Text('2 horas')),
                 ],
                 onChanged: (value) {
-                  if (value != null)
+                  if (value != null) {
                     setDialogState(() => durationMinutes = value);
+                  }
                 },
               ),
               DropdownButtonFormField<int?>(
@@ -1157,6 +1158,13 @@ class _WeekView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final days = [for (var i = 0; i < 7; i++) start.add(Duration(days: i))];
+    final tasksAsync = ref.watch(
+      tasksForRangeProvider((
+        start: start,
+        end: start.add(const Duration(days: 6)),
+      )),
+    );
+    final weekTasks = tasksAsync.valueOrNull ?? const <Task>[];
 
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -1175,8 +1183,10 @@ class _WeekView extends ConsumerWidget {
         final events =
             ref.watch(calendarEventsForDayProvider(day)).valueOrNull ??
             const <CalendarEvent>[];
-        final tasks =
-            ref.watch(tasksForDayProvider(day)).valueOrNull ?? const <Task>[];
+        final tasks = weekTasks.where((task) {
+          final taskDay = task.startDate ?? task.dueDate;
+          return taskDay != null && isSameDay(taskDay, day);
+        }).toList();
         final openTasks = tasks
             .where((task) => task.status != kStatusCompleted)
             .length;

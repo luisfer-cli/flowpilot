@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:drift/drift.dart' show Value;
 
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
@@ -93,6 +94,38 @@ class TaskCard extends ConsumerWidget {
                             color: kPriorityColors[task.priority],
                           ),
                         ],
+                        PopupMenuButton<String>(
+                          tooltip: 'Más acciones',
+                          icon: const Icon(Icons.more_horiz),
+                          onSelected: (action) =>
+                              _runAction(context, ref, action),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'duplicate',
+                              child: ListTile(
+                                leading: Icon(Icons.copy_outlined),
+                                title: Text('Duplicar'),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'tomorrow',
+                              child: ListTile(
+                                leading: Icon(Icons.event_repeat_outlined),
+                                title: Text('Posponer a mañana'),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'archive',
+                              child: ListTile(
+                                leading: Icon(Icons.archive_outlined),
+                                title: Text('Archivar'),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                     if (task.description != null &&
@@ -140,6 +173,38 @@ class TaskCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _runAction(
+    BuildContext context,
+    WidgetRef ref,
+    String action,
+  ) async {
+    final repository = ref.read(taskRepositoryProvider);
+    switch (action) {
+      case 'duplicate':
+        final id = await repository.duplicate(task.id);
+        if (context.mounted) goToTaskEdit(context, id: id);
+      case 'tomorrow':
+        final now = DateTime.now();
+        final currentDue = task.dueDate;
+        final tomorrow = DateTime(
+          now.year,
+          now.month,
+          now.day + 1,
+          currentDue?.hour ?? 9,
+          currentDue?.minute ?? 0,
+        );
+        await repository.update(
+          task.id,
+          TasksCompanion(dueDate: Value(tomorrow)),
+        );
+      case 'archive':
+        await repository.update(
+          task.id,
+          const TasksCompanion(isArchived: Value(true)),
+        );
+    }
   }
 }
 

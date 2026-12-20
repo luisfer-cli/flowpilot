@@ -125,6 +125,7 @@ class AppSettings {
     this.hourFormat = HourFormatPreference.locale,
     this.weekStartsMonday = true,
     this.notificationsEnabled = true,
+    this.compactMode = false,
   });
 
   final String languageCode;
@@ -133,6 +134,7 @@ class AppSettings {
   final HourFormatPreference hourFormat;
   final bool weekStartsMonday;
   final bool notificationsEnabled;
+  final bool compactMode;
 
   AppSettings copyWith({
     String? languageCode,
@@ -141,6 +143,7 @@ class AppSettings {
     HourFormatPreference? hourFormat,
     bool? weekStartsMonday,
     bool? notificationsEnabled,
+    bool? compactMode,
   }) {
     return AppSettings(
       languageCode: languageCode ?? this.languageCode,
@@ -149,6 +152,7 @@ class AppSettings {
       hourFormat: hourFormat ?? this.hourFormat,
       weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      compactMode: compactMode ?? this.compactMode,
     );
   }
 
@@ -159,6 +163,7 @@ class AppSettings {
     'hourFormat': hourFormat.name,
     'weekStartsMonday': weekStartsMonday,
     'notificationsEnabled': notificationsEnabled,
+    'compactMode': compactMode,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -169,6 +174,7 @@ class AppSettings {
       hourFormat: _hourFormat(json['hourFormat'] as String?),
       weekStartsMonday: json['weekStartsMonday'] as bool? ?? true,
       notificationsEnabled: json['notificationsEnabled'] as bool? ?? true,
+      compactMode: json['compactMode'] as bool? ?? false,
     );
   }
 

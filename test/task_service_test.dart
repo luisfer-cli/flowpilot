@@ -87,6 +87,37 @@ void main() {
     },
   );
 
+  test('advanced task actions can postpone and archive', () async {
+    await taskRepo.insert(
+      TasksCompanion.insert(id: 'actions', title: 'Acción rápida'),
+    );
+    final tomorrow = DateTime(2026, 4, 10, 9);
+    await taskRepo.update('actions', TasksCompanion(dueDate: Value(tomorrow)));
+    var task = await taskRepo.getById('actions');
+    expect(task?.dueDate, tomorrow);
+
+    await taskRepo.update(
+      'actions',
+      const TasksCompanion(isArchived: Value(true)),
+    );
+    task = await taskRepo.getById('actions');
+    expect(task?.isArchived, isTrue);
+  });
+
+  test('watchForRange returns tasks from the complete week', () async {
+    await taskRepo.insert(
+      TasksCompanion.insert(
+        id: 'range-task',
+        title: 'Tarea semanal',
+        startDate: Value(DateTime(2026, 4, 14, 9)),
+      ),
+    );
+    final tasks = await taskRepo
+        .watchForRange(DateTime(2026, 4, 13), DateTime(2026, 4, 19))
+        .first;
+    expect(tasks.map((task) => task.id), contains('range-task'));
+  });
+
   test('recurrence engine generates next instance via service', () async {
     // Seed a rule + recurring task.
     await db
