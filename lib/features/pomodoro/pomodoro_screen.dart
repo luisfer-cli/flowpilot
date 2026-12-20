@@ -87,34 +87,42 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 8),
-                SegmentedButton<FocusMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: FocusMode.free,
-                      icon: Icon(Icons.timer_outlined),
-                      label: Text('Libre'),
-                    ),
-                    ButtonSegment(
-                      value: FocusMode.pomodoro,
-                      icon: Icon(Icons.hourglass_top),
-                      label: Text('Pomodoro'),
-                    ),
-                    ButtonSegment(
-                      value: FocusMode.flowmodoro,
-                      icon: Icon(Icons.waves),
-                      label: Text('Flow'),
-                    ),
-                  ],
-                  selected: {state.mode},
-                  onSelectionChanged: state.isRunning
-                      ? null
-                      : (selection) {
-                          final mode = selection.first;
-                          controller.setMode(mode);
-                          ref
-                              .read(preferredFocusModeProvider.notifier)
-                              .set(mode);
-                        },
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SegmentedButton<FocusMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: FocusMode.free,
+                        icon: Icon(Icons.timer_outlined),
+                        label: Text('Libre'),
+                      ),
+                      ButtonSegment(
+                        value: FocusMode.pomodoro,
+                        icon: Icon(Icons.hourglass_top),
+                        label: Text('Pomodoro'),
+                      ),
+                      ButtonSegment(
+                        value: FocusMode.deepWork,
+                        icon: Icon(Icons.do_not_disturb_on_outlined),
+                        label: Text('Deep Work'),
+                      ),
+                      ButtonSegment(
+                        value: FocusMode.flowmodoro,
+                        icon: Icon(Icons.waves),
+                        label: Text('Flow'),
+                      ),
+                    ],
+                    selected: {state.mode},
+                    onSelectionChanged: state.isRunning
+                        ? null
+                        : (selection) {
+                            final mode = selection.first;
+                            controller.setMode(mode);
+                            ref
+                                .read(preferredFocusModeProvider.notifier)
+                                .set(mode);
+                          },
+                  ),
                 ),
               ],
             ),
@@ -177,8 +185,7 @@ class _TimerCard extends StatelessWidget {
         : Colors.teal;
     final total = state.totalSeconds;
     final progress = total == 0 ? 0.0 : (total - state.timeLeftSeconds) / total;
-    final clockText =
-        state.mode == FocusMode.pomodoro || phase != PomodoroPhase.focus
+    final clockText = state.mode.isTimed || phase != PomodoroPhase.focus
         ? _formatSeconds(state.timeLeftSeconds)
         : _formatSeconds(state.elapsedSeconds);
 

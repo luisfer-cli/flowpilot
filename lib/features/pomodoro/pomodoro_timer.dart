@@ -12,7 +12,11 @@ import '../../data/local/database.dart';
 import '../../data/repositories/pomodoro_repository.dart';
 import '../../data/repositories/time_entry_repository.dart';
 
-enum FocusMode { free, pomodoro, flowmodoro }
+enum FocusMode { free, pomodoro, deepWork, flowmodoro }
+
+extension FocusModeX on FocusMode {
+  bool get isTimed => this == FocusMode.pomodoro || this == FocusMode.deepWork;
+}
 
 int flowmodoroBreakMinutes(Duration work) =>
     (work.inSeconds * 0.2 / 60).ceil().clamp(1, 60);
@@ -135,9 +139,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     if (!state.isRunning) {
       state = state.copyWith(
         timeLeftSeconds: _config.focusMinutes * 60,
-        phaseTotalSeconds: state.mode == FocusMode.pomodoro
-            ? _config.focusMinutes * 60
-            : 0,
+        phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
       );
     }
   }
@@ -148,9 +150,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     if (!state.isRunning) {
       state = state.copyWith(
         timeLeftSeconds: _config.focusMinutes * 60,
-        phaseTotalSeconds: state.mode == FocusMode.pomodoro
-            ? _config.focusMinutes * 60
-            : 0,
+        phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
       );
     }
   }
@@ -166,9 +166,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       phase: PomodoroPhase.focus,
       timeLeftSeconds: _config.focusMinutes * 60,
       elapsedSeconds: 0,
-      phaseTotalSeconds: mode == FocusMode.pomodoro
-          ? _config.focusMinutes * 60
-          : 0,
+      phaseTotalSeconds: mode.isTimed ? _config.focusMinutes * 60 : 0,
     );
   }
 
@@ -181,7 +179,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
 
   void start() {
     if (state.isRunning) return;
-    if (state.mode != FocusMode.pomodoro) {
+    if (!state.mode.isTimed) {
       if (state.phase != PomodoroPhase.focus) {
         _beginPhase(PomodoroPhase.focus);
       }
@@ -250,9 +248,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       timeLeftSeconds: _config.focusMinutes * 60,
       isRunning: false,
       elapsedSeconds: 0,
-      phaseTotalSeconds: state.mode == FocusMode.pomodoro
-          ? _config.focusMinutes * 60
-          : 0,
+      phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
     );
   }
 
@@ -271,9 +267,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       timeLeftSeconds: _config.focusMinutes * 60,
       isRunning: false,
       elapsedSeconds: 0,
-      phaseTotalSeconds: state.mode == FocusMode.pomodoro
-          ? _config.focusMinutes * 60
-          : 0,
+      phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
     );
   }
 
@@ -293,8 +287,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
   }
 
   void _tick() {
-    if (state.mode != FocusMode.pomodoro &&
-        state.phase == PomodoroPhase.focus) {
+    if (!state.mode.isTimed && state.phase == PomodoroPhase.focus) {
       state = state.copyWith(elapsedSeconds: state.elapsedSeconds + 1);
       return;
     }
@@ -332,8 +325,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       timeLeftSeconds: seconds,
       isRunning: false,
       elapsedSeconds: phase == PomodoroPhase.focus ? 0 : state.elapsedSeconds,
-      phaseTotalSeconds:
-          state.mode == FocusMode.pomodoro || phase != PomodoroPhase.focus
+      phaseTotalSeconds: state.mode.isTimed || phase != PomodoroPhase.focus
           ? seconds
           : 0,
     );
@@ -385,6 +377,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       source: switch (state.mode) {
         FocusMode.free => 'manual',
         FocusMode.pomodoro => 'pomodoro',
+        FocusMode.deepWork => 'deep_work',
         FocusMode.flowmodoro => 'flowmodoro',
       },
     );

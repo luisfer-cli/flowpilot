@@ -87,6 +87,19 @@ void main() {
     controller.dispose();
   });
 
+  test('deep work mode is a timed focus session', () async {
+    final controller = PomodoroController(repo: repo);
+    await Future<void>.delayed(Duration.zero);
+
+    controller.setMode(FocusMode.deepWork);
+    expect(controller.state.phaseTotalSeconds, greaterThan(0));
+    controller.start();
+    expect(controller.state.isRunning, isTrue);
+    await controller.stop();
+    expect(controller.state.isRunning, isFalse);
+    controller.dispose();
+  });
+
   test('flowmodoro tracks work and proposes a proportional break', () async {
     final controller = PomodoroController(
       repo: repo,
