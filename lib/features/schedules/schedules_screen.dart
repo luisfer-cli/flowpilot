@@ -171,16 +171,21 @@ class _ScheduleCard extends ConsumerWidget {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                          Switch(
-                            value: template.active,
-                            onChanged: (value) => ref
-                                .read(scheduleRepositoryProvider)
-                                .updateTemplate(
-                                  template.id,
-                                  ScheduleTemplatesCompanion(
-                                    active: Value(value),
+                          Semantics(
+                            button: true,
+                            toggled: template.active,
+                            label: 'Activar horario ${template.name}',
+                            child: Switch(
+                              value: template.active,
+                              onChanged: (value) => ref
+                                  .read(scheduleRepositoryProvider)
+                                  .updateTemplate(
+                                    template.id,
+                                    ScheduleTemplatesCompanion(
+                                      active: Value(value),
+                                    ),
                                   ),
-                                ),
+                            ),
                           ),
                           PopupMenuButton<String>(
                             onSelected: (action) async {

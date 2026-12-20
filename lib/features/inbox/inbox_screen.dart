@@ -108,7 +108,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            Semantics(
+              liveRegion: true,
+              label: 'Error: $_error',
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           ],
           if (_parsed != null) ...[
             const SizedBox(height: 20),
@@ -122,14 +129,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             const SizedBox(height: 6),
             for (final task in _parsed!)
               Card(
-                child: ListTile(
-                  leading: const Icon(Icons.task_alt),
-                  title: Text(task.title),
-                  subtitle: Text(_parsedSubtitle(task)),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.add_circle),
-                    tooltip: 'Guardar tarea',
-                    onPressed: () => _saveParsed(task),
+                child: Semantics(
+                  button: true,
+                  label: 'Guardar tarea ${task.title}',
+                  child: ListTile(
+                    leading: const Icon(Icons.task_alt),
+                    title: Text(task.title),
+                    subtitle: Text(_parsedSubtitle(task)),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.add_circle),
+                      tooltip: 'Guardar tarea',
+                      onPressed: () => _saveParsed(task),
+                    ),
                   ),
                 ),
               ),

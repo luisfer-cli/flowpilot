@@ -195,10 +195,16 @@ class _ReminderTile extends ConsumerWidget {
         subtitle: Text(
           '${formatFullDate(reminder.triggerAt)} · ${formatTimeOfDay(reminder.triggerAt)}',
         ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline),
-          onPressed: () =>
-              ref.read(remindersControllerProvider).deleteReminder(reminder.id),
+        trailing: Semantics(
+          button: true,
+          label: 'Eliminar recordatorio ${reminder.message ?? ''}',
+          child: IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Eliminar recordatorio',
+            onPressed: () => ref
+                .read(remindersControllerProvider)
+                .deleteReminder(reminder.id),
+          ),
         ),
       ),
     );

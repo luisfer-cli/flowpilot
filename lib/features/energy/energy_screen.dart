@@ -49,15 +49,23 @@ class _EnergyViewState extends ConsumerState<EnergyView> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     for (var e = 1; e <= 5; e++)
-                      IconButton(
-                        iconSize: 40,
-                        icon: Icon(
-                          e <= _energy ? Icons.bolt : Icons.bolt_outlined,
-                          color: e <= _energy
-                              ? Colors.amber.shade700
-                              : theme.colorScheme.outline,
+                      Semantics(
+                        button: true,
+                        selected: e == _energy,
+                        label: 'Seleccionar energía $e de 5',
+                        child: IconButton(
+                          iconSize: 40,
+                          tooltip: 'Energía $e de 5',
+                          isSelected: e == _energy,
+                          icon: Icon(
+                            e <= _energy ? Icons.bolt : Icons.bolt_outlined,
+                            color: e <= _energy
+                                ? Colors.amber.shade700
+                                : theme.colorScheme.outline,
+                          ),
+                          selectedIcon: const Icon(Icons.bolt),
+                          onPressed: () => setState(() => _energy = e),
                         ),
-                        onPressed: () => setState(() => _energy = e),
                       ),
                   ],
                 ),
