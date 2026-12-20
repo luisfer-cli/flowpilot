@@ -237,20 +237,24 @@ class _ProgressBadge extends StatelessWidget {
     return SizedBox(
       width: 74,
       height: 74,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CircularProgressIndicator(
-            value: progress,
-            strokeWidth: 7,
-            backgroundColor: color.withValues(alpha: .18),
-            valueColor: AlwaysStoppedAnimation(color),
-          ),
-          Text(
-            '${(progress * 100).round()}%',
-            style: TextStyle(color: color, fontWeight: FontWeight.w800),
-          ),
-        ],
+      child: Semantics(
+        label: 'Progreso de hoy: ${(progress * 100).round()} por ciento',
+        value: '${(progress * 100).round()}%',
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CircularProgressIndicator(
+              value: progress,
+              strokeWidth: 7,
+              backgroundColor: color.withValues(alpha: .18),
+              valueColor: AlwaysStoppedAnimation(color),
+            ),
+            Text(
+              '${(progress * 100).round()}%',
+              style: TextStyle(color: color, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
       ),
     );
   }

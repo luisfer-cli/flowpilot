@@ -478,10 +478,12 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                 ),
                 IconButton(
                   icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+                  tooltip: _expanded ? 'Contraer rutina' : 'Expandir rutina',
                   onPressed: () => setState(() => _expanded = !_expanded),
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Eliminar rutina',
                   onPressed: () => ref
                       .read(routineRepositoryProvider)
                       .delete(widget.routine.id),
