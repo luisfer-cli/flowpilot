@@ -1183,10 +1183,9 @@ class _WeekView extends ConsumerWidget {
         final events =
             ref.watch(calendarEventsForDayProvider(day)).valueOrNull ??
             const <CalendarEvent>[];
-        final tasks = weekTasks.where((task) {
-          final taskDay = task.startDate ?? task.dueDate;
-          return taskDay != null && isSameDay(taskDay, day);
-        }).toList();
+        final tasks = weekTasks
+            .where((task) => _taskMatchesDay(task, day))
+            .toList();
         final openTasks = tasks
             .where((task) => task.status != kStatusCompleted)
             .length;
@@ -1203,7 +1202,7 @@ class _WeekView extends ConsumerWidget {
               child: Text('${day.day}', style: const TextStyle(fontSize: 14)),
             ),
             title: Text(_weekdayName(day)),
-            subtitle: events.isEmpty && openTasks == 0
+            subtitle: events.isEmpty && tasks.isEmpty
                 ? const Text('Sin actividad planificada')
                 : Text(
                     [
@@ -1217,13 +1216,17 @@ class _WeekView extends ConsumerWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-            trailing: events.isEmpty && openTasks == 0
+            trailing: events.isEmpty && tasks.isEmpty
                 ? const Icon(Icons.chevron_right)
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.event, size: 16),
-                      const SizedBox(width: 4),
+                      if (tasks.isNotEmpty)
+                        const Icon(Icons.task_alt, size: 16),
+                      if (tasks.isNotEmpty && events.isNotEmpty)
+                        const SizedBox(width: 4),
+                      if (events.isNotEmpty) const Icon(Icons.event, size: 16),
+                      if (events.isNotEmpty) const SizedBox(width: 4),
                       const Icon(Icons.chevron_right),
                     ],
                   ),
@@ -1245,6 +1248,25 @@ class _WeekView extends ConsumerWidget {
       'Domingo',
     ];
     return names[d.weekday - 1];
+  }
+
+  bool _taskMatchesDay(Task task, DateTime day) {
+    final current = DateTime(day.year, day.month, day.day);
+    final start = task.startDate == null
+        ? null
+        : DateTime(
+            task.startDate!.year,
+            task.startDate!.month,
+            task.startDate!.day,
+          );
+    final due = task.dueDate == null
+        ? null
+        : DateTime(task.dueDate!.year, task.dueDate!.month, task.dueDate!.day);
+    if (start != null && due != null) {
+      return !current.isBefore(start) && !current.isAfter(due);
+    }
+    return (start != null && isSameDay(start, current)) ||
+        (due != null && isSameDay(due, current));
   }
 }
 
