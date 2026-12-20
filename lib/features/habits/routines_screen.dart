@@ -47,7 +47,11 @@ class _RoutinesViewState extends ConsumerState<RoutinesView> {
                 )
               : Column(
                   children: [
-                    for (final r in routines) _RoutineCard(routine: r),
+                    for (final r in routines)
+                      _RoutineCard(
+                        routine: r,
+                        onEdit: () => _addRoutine(context, ref, r),
+                      ),
                   ],
                 ),
         ),
@@ -55,19 +59,30 @@ class _RoutinesViewState extends ConsumerState<RoutinesView> {
     );
   }
 
-  Future<void> _addRoutine(BuildContext context, WidgetRef ref) async {
-    final nameCtrl = TextEditingController();
-    var timeOfDayMinutes = 8 * 60;
-    var endTimeMinutes = 9 * 60;
-    String? categoryId;
-    final days = <int>{1, 2, 3, 4, 5};
+  Future<void> _addRoutine(
+    BuildContext context,
+    WidgetRef ref, [
+    Routine? routine,
+  ]) async {
+    final nameCtrl = TextEditingController(text: routine?.name ?? '');
+    var timeOfDayMinutes = routine?.timeOfDayMinutes ?? 8 * 60;
+    var endTimeMinutes = routine?.endTimeMinutes ?? 9 * 60;
+    String? categoryId = routine?.categoryId;
+    final days = routine?.daysOfWeekJson == null
+        ? <int>{1, 2, 3, 4, 5}
+        : (jsonDecode(routine!.daysOfWeekJson!) as List)
+              .whereType<num>()
+              .map((day) => day.toInt())
+              .toSet();
     final categories =
         ref.read(globalCategoriesProvider).valueOrNull ?? const <Category>[];
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Nueva rutina programada'),
+          title: Text(
+            routine == null ? 'Nueva rutina programada' : 'Editar rutina',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -178,18 +193,31 @@ class _RoutinesViewState extends ConsumerState<RoutinesView> {
               onPressed: () {
                 if (nameCtrl.text.trim().isNotEmpty &&
                     endTimeMinutes > timeOfDayMinutes) {
-                  ref
-                      .read(routineRepositoryProvider)
-                      .insert(
-                        RoutinesCompanion.insert(
-                          id: generateId(),
-                          name: nameCtrl.text.trim(),
-                          timeOfDayMinutes: Value(timeOfDayMinutes),
-                          endTimeMinutes: Value(endTimeMinutes),
-                          daysOfWeekJson: Value(jsonEncode(days.toList())),
-                          categoryId: Value(categoryId),
-                        ),
-                      );
+                  final values = RoutinesCompanion(
+                    name: Value(nameCtrl.text.trim()),
+                    timeOfDayMinutes: Value(timeOfDayMinutes),
+                    endTimeMinutes: Value(endTimeMinutes),
+                    daysOfWeekJson: Value(jsonEncode(days.toList())),
+                    categoryId: Value(categoryId),
+                  );
+                  if (routine == null) {
+                    ref
+                        .read(routineRepositoryProvider)
+                        .insert(
+                          RoutinesCompanion.insert(
+                            id: generateId(),
+                            name: nameCtrl.text.trim(),
+                            timeOfDayMinutes: Value(timeOfDayMinutes),
+                            endTimeMinutes: Value(endTimeMinutes),
+                            daysOfWeekJson: Value(jsonEncode(days.toList())),
+                            categoryId: Value(categoryId),
+                          ),
+                        );
+                  } else {
+                    ref
+                        .read(routineRepositoryProvider)
+                        .update(routine.id, values);
+                  }
                 }
                 Navigator.of(dialogContext).pop();
               },
@@ -203,9 +231,10 @@ class _RoutinesViewState extends ConsumerState<RoutinesView> {
 }
 
 class _RoutineCard extends ConsumerStatefulWidget {
-  const _RoutineCard({required this.routine});
+  const _RoutineCard({required this.routine, required this.onEdit});
 
   final Routine routine;
+  final VoidCallback onEdit;
 
   @override
   ConsumerState<_RoutineCard> createState() => _RoutineCardState();
@@ -279,6 +308,11 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: 'Editar rutina',
+                  onPressed: widget.onEdit,
                 ),
                 IconButton(
                   icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
