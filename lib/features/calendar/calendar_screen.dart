@@ -16,6 +16,7 @@ import '../../shared/widgets.dart';
 import '../tasks/task_providers.dart';
 import '../tasks/widgets/task_card.dart';
 import '../habits/routines_screen.dart';
+import '../reminders/reminders_screen.dart';
 import '../schedules/schedules_screen.dart';
 import '../settings/settings_screen.dart' show appSettingsProvider;
 
@@ -45,6 +46,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             icon: const Icon(Icons.add_task),
             tooltip: 'Nueva tarea',
             onPressed: () => goToTaskEdit(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.event_available_outlined),
+            tooltip: 'Nuevo evento',
+            onPressed: () => _addEvent(context),
           ),
         ],
         bottom: PreferredSize(
@@ -115,6 +121,140 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
+  Future<void> _addEvent(BuildContext context) async {
+    final title = TextEditingController();
+    var date = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+    );
+    var startTime = TimeOfDay.fromDateTime(DateTime.now());
+    var durationMinutes = 60;
+    int? reminderMinutes;
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Nuevo evento'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: title,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Título'),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calendar_today_outlined),
+                title: Text(formatDate(date)),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: date,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null) setDialogState(() => date = picked);
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule),
+                title: Text(
+                  '${startTime.format(context)} · $durationMinutes min',
+                ),
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: startTime,
+                  );
+                  if (picked != null) setDialogState(() => startTime = picked);
+                },
+              ),
+              DropdownButtonFormField<int>(
+                initialValue: durationMinutes,
+                decoration: const InputDecoration(labelText: 'Duración'),
+                items: const [
+                  DropdownMenuItem(value: 15, child: Text('15 minutos')),
+                  DropdownMenuItem(value: 30, child: Text('30 minutos')),
+                  DropdownMenuItem(value: 60, child: Text('1 hora')),
+                  DropdownMenuItem(value: 120, child: Text('2 horas')),
+                ],
+                onChanged: (value) {
+                  if (value != null)
+                    setDialogState(() => durationMinutes = value);
+                },
+              ),
+              DropdownButtonFormField<int?>(
+                initialValue: reminderMinutes,
+                decoration: const InputDecoration(labelText: 'Recordatorio'),
+                items: const [
+                  DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('Sin recordatorio'),
+                  ),
+                  DropdownMenuItem(
+                    value: 0,
+                    child: Text('A la hora del evento'),
+                  ),
+                  DropdownMenuItem(value: 15, child: Text('15 minutos antes')),
+                  DropdownMenuItem(value: 60, child: Text('1 hora antes')),
+                  DropdownMenuItem(value: 1440, child: Text('1 día antes')),
+                ],
+                onChanged: (value) =>
+                    setDialogState(() => reminderMinutes = value),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final eventTitle = title.text.trim();
+    title.dispose();
+    if (created != true || eventTitle.isEmpty || !mounted) return;
+    final start = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      startTime.hour,
+      startTime.minute,
+    );
+    final eventId = generateId();
+    await ref
+        .read(calendarRepositoryProvider)
+        .insertEvent(
+          CalendarEventsCompanion.insert(
+            id: eventId,
+            title: eventTitle,
+            start: start,
+            end: start.add(Duration(minutes: durationMinutes)),
+          ),
+        );
+    if (reminderMinutes != null) {
+      await ref
+          .read(remindersControllerProvider)
+          .addReminder(
+            targetType: 'event',
+            targetId: eventId,
+            triggerAt: start.subtract(Duration(minutes: reminderMinutes!)),
+            message: eventTitle,
+          );
+    }
+    ref.invalidate(agendaItemsProvider);
+  }
+
   void _previous() {
     setState(() {
       switch (_view) {
@@ -168,9 +308,9 @@ class _DayViewState extends ConsumerState<DayView> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Expanded(child: TimeBlockGrid(date: widget.date)),
+        Expanded(flex: 2, child: TimeBlockGrid(date: widget.date)),
         Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
-        Expanded(flex: 2, child: _UnscheduledPanel(date: widget.date)),
+        Expanded(child: _UnscheduledPanel(date: widget.date)),
       ],
     );
   }
@@ -323,7 +463,7 @@ class TimeBlockGrid extends ConsumerStatefulWidget {
   ConsumerState<TimeBlockGrid> createState() => _TimeBlockGridState();
 }
 
-const double _pxPerMinute = 0.72;
+const double _pxPerMinute = 1;
 const int _snapMinutes = 15;
 const double _gridHourInset = 8;
 const double _gridBlockInset = 7;
@@ -609,7 +749,33 @@ class _AgendaBlock extends ConsumerWidget {
     return Material(
       color: color.withValues(alpha: completed ? 0.25 : 0.14),
       child: InkWell(
-        onTap: item.routineId != null
+        onTap: item.calendarEvent != null
+            ? () async {
+                final remove = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: Text(item.calendarEvent!.title),
+                    content: Text(item.subtitle ?? 'Evento de agenda'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cerrar'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Eliminar'),
+                      ),
+                    ],
+                  ),
+                );
+                if (remove == true) {
+                  await ref
+                      .read(calendarRepositoryProvider)
+                      .deleteEvent(item.calendarEvent!.id);
+                  ref.invalidate(agendaItemsProvider);
+                }
+              }
+            : item.routineId != null
             ? () async {
                 await ref
                     .read(routineRepositoryProvider)
@@ -998,13 +1164,32 @@ class _WeekView extends ConsumerWidget {
           );
         }
         final day = days[i - 1];
+        final events =
+            ref.watch(calendarEventsForDayProvider(day)).valueOrNull ??
+            const <CalendarEvent>[];
         return Card(
           child: ListTile(
             leading: CircleAvatar(
               child: Text('${day.day}', style: const TextStyle(fontSize: 14)),
             ),
             title: Text(_weekdayName(day)),
-            trailing: const Icon(Icons.chevron_right),
+            subtitle: events.isEmpty
+                ? null
+                : Text(
+                    events.map((event) => event.title).join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+            trailing: events.isEmpty
+                ? const Icon(Icons.chevron_right)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.event, size: 16),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
             onTap: () => onSelectDay(day),
           ),
         );
@@ -1036,6 +1221,7 @@ class _MonthView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tasksAsync = ref.watch(allTasksProvider);
     final settings = ref.watch(appSettingsProvider);
+    final eventsAsync = ref.watch(calendarEventsForMonthProvider(selectedDate));
 
     return tasksAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -1043,9 +1229,13 @@ class _MonthView extends ConsumerWidget {
           EmptyState(icon: Icons.error_outline, title: 'Error', subtitle: '$e'),
       data: (tasks) {
         final daysWithTasks = <int>{};
+        final daysWithEvents = <int>{
+          for (final event
+              in eventsAsync.valueOrNull ?? const <CalendarEvent>[])
+            dayKey(event.start),
+        };
         for (final t in tasks) {
           if (t.dueDate != null) daysWithTasks.add(dayKey(t.dueDate!));
-          if (t.startDate != null) daysWithTasks.add(dayKey(t.startDate!));
         }
         return SingleChildScrollView(
           child: TableCalendar(
@@ -1059,8 +1249,35 @@ class _MonthView extends ConsumerWidget {
               formatButtonVisible: false,
               titleCentered: true,
             ),
-            eventLoader: (d) =>
-                daysWithTasks.contains(dayKey(d)) ? [true] : const [],
+            eventLoader: (d) => [
+              if (daysWithTasks.contains(dayKey(d))) 'task',
+              if (daysWithEvents.contains(dayKey(d))) 'event',
+            ],
+            calendarBuilders: CalendarBuilders<String>(
+              markerBuilder: (context, day, markers) {
+                if (markers.isEmpty) return null;
+                return Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (markers.contains('event'))
+                        _CalendarSignal(
+                          color: Theme.of(context).colorScheme.primary,
+                          icon: Icons.event,
+                        ),
+                      if (markers.contains('task')) ...[
+                        if (markers.contains('event')) const SizedBox(width: 3),
+                        _CalendarSignal(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          icon: Icons.flag,
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
             onDaySelected: (selected, focused) => onSelectDay(selected),
           ),
         );
@@ -1069,9 +1286,31 @@ class _MonthView extends ConsumerWidget {
   }
 }
 
+class _CalendarSignal extends StatelessWidget {
+  const _CalendarSignal({required this.color, required this.icon});
+
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Icon(icon, size: 10, color: color);
+}
+
 final blocksForDayProvider = StreamProvider.family<List<TimeBlock>, int>(
   (ref, day) => ref.watch(timeBlockRepositoryProvider).watchByDay(day),
 );
+
+final calendarEventsForDayProvider =
+    StreamProvider.family<List<CalendarEvent>, DateTime>(
+      (ref, day) => ref.watch(calendarRepositoryProvider).watchByDay(day),
+    );
+
+final calendarEventsForMonthProvider =
+    StreamProvider.family<List<CalendarEvent>, DateTime>((ref, date) {
+      final start = DateTime(date.year, date.month);
+      final end = DateTime(date.year, date.month + 1);
+      return ref.watch(calendarRepositoryProvider).watchBetween(start, end);
+    });
 
 class AgendaItem {
   const AgendaItem({
@@ -1086,6 +1325,7 @@ class AgendaItem {
     this.categoryId,
     this.routineId,
     this.routineDate,
+    this.calendarEvent,
   });
 
   final int startMinutes;
@@ -1099,6 +1339,7 @@ class AgendaItem {
   final String? categoryId;
   final String? routineId;
   final DateTime? routineDate;
+  final CalendarEvent? calendarEvent;
 }
 
 final agendaItemsProvider = FutureProvider.family<List<AgendaItem>, DateTime>((
@@ -1106,6 +1347,28 @@ final agendaItemsProvider = FutureProvider.family<List<AgendaItem>, DateTime>((
   date,
 ) async {
   final items = <AgendaItem>[];
+  final events = await ref.watch(calendarRepositoryProvider).getByDay(date);
+  items.addAll(
+    events.map((event) {
+      final startsToday = isSameDay(event.start, date);
+      final endsToday = isSameDay(event.end, date);
+      final start = startsToday
+          ? event.start.hour * 60 + event.start.minute
+          : 0;
+      final end = endsToday ? event.end.hour * 60 + event.end.minute : 24 * 60;
+      return AgendaItem(
+        startMinutes: start,
+        endMinutes: end > start ? end : (start + 30).clamp(0, 24 * 60),
+        title: event.title,
+        source: 'event',
+        subtitle: event.location?.isNotEmpty == true
+            ? event.location
+            : 'Evento',
+        color: Color(event.color),
+        calendarEvent: event,
+      );
+    }),
+  );
   final categories = await ref.watch(globalCategoriesProvider.future);
   Color? categoryColor(String? id) {
     if (id == null) return null;

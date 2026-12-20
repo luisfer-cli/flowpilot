@@ -9,7 +9,6 @@ import '../../core/utils/id.dart';
 import '../../core/utils/time_utils.dart';
 import '../../data/local/database.dart';
 import '../../shared/widgets.dart';
-import 'widgets/task_editors.dart';
 
 class TaskEditScreen extends ConsumerStatefulWidget {
   const TaskEditScreen({super.key, this.taskId});
@@ -22,30 +21,13 @@ class TaskEditScreen extends ConsumerStatefulWidget {
 
 class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
   final _title = TextEditingController();
-  final _description = TextEditingController();
-  final _estimated = TextEditingController();
-  final _startDate = TextEditingController();
   final _dueDate = TextEditingController();
 
   String? _status;
   int _priority = kPriorityNone;
-  String? _contextId;
   String? _categoryId;
-  String? _projectId;
-  String? _goalId;
-  String? _parentId;
   int? _energy;
-  int? _focus;
-  DateTime? _start;
   DateTime? _due;
-  int? _estimatedMinutes;
-
-  // Recurrence
-  bool _recurring = false;
-  final String _frequency = kFreqWeekly;
-  final int _interval = 1;
-  final Set<int> _daysOfWeek = {};
-  int? _dayOfMonth;
 
   bool _loading = true;
   Task? _currentTask;
@@ -73,29 +55,14 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
     setState(() {
       _currentTask = task;
       _title.text = task.title;
-      _description.text = task.description ?? '';
-      _estimated.text = task.estimatedMinutes?.toString() ?? '';
-      _startDate.text = task.startDate == null
-          ? ''
-          : formatDate(task.startDate!);
       _dueDate.text = task.dueDate == null ? '' : formatDate(task.dueDate!);
       _status = kDefaultStatuses.contains(task.status)
           ? task.status
           : kStatusPending;
       _priority = task.priority;
-      _contextId = task.contextId;
       _categoryId = task.categoryId;
-      _projectId = task.projectId;
-      _goalId = task.goalId;
-      _parentId = task.parentId;
       _energy = task.energyRequired;
-      _focus = task.focusRequired;
-      _start = task.startDate;
       _due = task.dueDate;
-      _estimatedMinutes = task.estimatedMinutes;
-      if (task.recurrenceId != null) {
-        _recurring = true;
-      }
       _loading = false;
     });
   }
@@ -103,9 +70,6 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
   @override
   void dispose() {
     _title.dispose();
-    _description.dispose();
-    _estimated.dispose();
-    _startDate.dispose();
     _dueDate.dispose();
     super.dispose();
   }
@@ -136,50 +100,14 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
     }
     final taskRepo = ref.read(taskRepositoryProvider);
 
-    String? recurrenceId;
-    if (_recurring) {
-      recurrenceId = generateId();
-      await ref
-          .read(databaseProvider)
-          .into(ref.read(databaseProvider).recurrenceRules)
-          .insert(
-            RecurrenceRulesCompanion.insert(
-              id: recurrenceId,
-              frequency: _frequency,
-              interval: Value(_interval),
-              daysOfWeekJson: Value(
-                _daysOfWeek.isEmpty
-                    ? null
-                    : _daysOfWeek.map((d) => d.toString()).join(','),
-              ),
-              dayOfMonth: Value(_dayOfMonth),
-            ),
-          );
-    }
-
     final companion = TasksCompanion(
       title: Value(_title.text.trim()),
-      description: Value(
-        _description.text.trim().isEmpty ? null : _description.text.trim(),
-      ),
-      status: Value(_status ?? kStatusPending),
+      status: Value(_status ?? _currentTask?.status ?? kStatusPending),
       priority: Value(_priority),
-      contextId: Value(_contextId),
       categoryId: Value(_categoryId),
-      projectId: Value(_projectId),
-      goalId: Value(_goalId),
-      parentId: Value(_parentId),
-      startDate: Value(_start),
       dueDate: Value(_due),
-      estimatedMinutes: Value(_estimatedMinutes),
       energyRequired: Value(_energy),
-      focusRequired: Value(_focus),
-      recurrenceId: Value(recurrenceId),
-      completedAt: Value(
-        _status == kStatusCompleted
-            ? (_currentTask?.completedAt ?? DateTime.now())
-            : null,
-      ),
+      completedAt: Value(_currentTask?.completedAt),
     );
 
     final String taskId;
@@ -292,97 +220,27 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
                   autofocus: widget.taskId == null,
                   decoration: const InputDecoration(
                     hintText: '¿Qué hay que hacer?',
+                    prefixIcon: Icon(Icons.task_alt),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 20),
                 _categoryDropdown(),
-                const SizedBox(height: 12),
-                _statusDropdown(),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _description,
-                  maxLines: 3,
-                  decoration: const InputDecoration(hintText: 'Descripción'),
+                const SizedBox(height: 20),
+                _prioritySelector(),
+                const SizedBox(height: 20),
+                _datePickerField(
+                  label: 'Fecha límite',
+                  value: _dueDate.text,
+                  onTap: () => _pickDate(_dueDate, (date) => _due = date),
+                  onClear: _due == null
+                      ? null
+                      : () => setState(() {
+                          _due = null;
+                          _dueDate.clear();
+                        }),
                 ),
                 const SizedBox(height: 20),
-                _dropdown(
-                  'Prioridad',
-                  kPriorityLabels.entries.toList(),
-                  kPriorityLabels.keys
-                      .map((k) => '${kPriorityLabels[k]}')
-                      .toList(),
-                  _priority == 0
-                      ? kPriorityLabels[0]
-                      : kPriorityLabels[_priority],
-                  (label) {
-                    final entry = kPriorityLabels.entries.firstWhere(
-                      (e) => e.value == label,
-                      orElse: () => MapEntry(0, kPriorityLabels[0]!),
-                    );
-                    setState(() => _priority = entry.key);
-                  },
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _estimated,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Estimación (min)',
-                        ),
-                        onChanged: (v) => _estimatedMinutes = int.tryParse(v),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => _pickDate(_startDate, (d) => _start = d),
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Inicio',
-                          ),
-                          child: Text(
-                            _startDate.text.isEmpty
-                                ? 'Sin fecha'
-                                : _startDate.text,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => _pickDate(_dueDate, (d) => _due = d),
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Deadline',
-                          ),
-                          child: Text(
-                            _dueDate.text.isEmpty ? 'Sin fecha' : _dueDate.text,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: _energySelector()),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                if (widget.taskId != null && _currentTask != null) ...[
-                  ChecklistEditor(
-                    taskId: widget.taskId!,
-                    initialJson: _currentTask!.checklistJson,
-                  ),
-                  const SizedBox(height: 20),
-                  SubtaskEditor(parentId: widget.taskId!),
-                  const SizedBox(height: 20),
-                ],
+                _energySelector(),
                 const SizedBox(height: 96),
               ],
             ),
@@ -393,7 +251,7 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Energía', style: Theme.of(context).textTheme.labelMedium),
+        Text('Energía', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 4),
         Wrap(
           spacing: 2,
@@ -408,10 +266,78 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
                   e <= (_energy ?? 0) ? Icons.bolt : Icons.bolt_outlined,
                   color: e <= (_energy ?? 0) ? Colors.amber.shade700 : null,
                 ),
-                onPressed: () => setState(() => _energy = e),
+                onPressed: () =>
+                    setState(() => _energy = _energy == e ? null : e),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, top: 14),
+              child: Text(
+                _energy == null ? 'Sin especificar' : '$_energy de 5',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _prioritySelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Prioridad', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 2,
+          children: [
+            for (final entry in kPriorityLabels.entries)
+              ChoiceChip(
+                selected: _priority == entry.key,
+                label: Text(entry.value),
+                avatar: Icon(
+                  entry.key == 0 ? Icons.flag_outlined : Icons.flag,
+                  size: 16,
+                  color: kPriorityColors[entry.key],
+                ),
+                selectedColor: kPriorityColors[entry.key]!.withValues(
+                  alpha: 0.16,
+                ),
+                onSelected: (_) => setState(() => _priority = entry.key),
               ),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _datePickerField({
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+    VoidCallback? onClear,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            onTap: onTap,
+            child: InputDecorator(
+              decoration: InputDecoration(
+                labelText: label,
+                suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+              ),
+              child: Text(value.isEmpty ? 'Sin fecha' : value),
+            ),
+          ),
+        ),
+        if (onClear != null)
+          IconButton(
+            tooltip: 'Quitar fecha límite',
+            icon: const Icon(Icons.close),
+            onPressed: onClear,
+          ),
       ],
     );
   }
@@ -432,54 +358,6 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
           ),
       ],
       onChanged: (value) => setState(() => _categoryId = value),
-    );
-  }
-
-  Widget _statusDropdown() {
-    return DropdownButtonFormField<String>(
-      initialValue: _status ?? kStatusPending,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Estado'),
-      items: const [
-        DropdownMenuItem(value: kStatusPending, child: Text(kStatusPending)),
-        DropdownMenuItem(
-          value: kStatusInProgress,
-          child: Text(kStatusInProgress),
-        ),
-        DropdownMenuItem(
-          value: kStatusCompleted,
-          child: Text(kStatusCompleted),
-        ),
-      ],
-      onChanged: (value) => setState(() => _status = value),
-    );
-  }
-
-  Widget _dropdown<T>(
-    String label,
-    List<T> items,
-    List<String> labels,
-    String? selected,
-    void Function(String) onSelected,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: DropdownButtonFormField<String>(
-        initialValue: selected,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          if (items.isNotEmpty)
-            for (var i = 0; i < items.length; i++)
-              DropdownMenuItem(
-                value: labels[i],
-                child: Text(labels[i], overflow: TextOverflow.ellipsis),
-              ),
-        ],
-        onChanged: items.isEmpty
-            ? null
-            : (v) => v == null ? null : onSelected(v),
-      ),
     );
   }
 }

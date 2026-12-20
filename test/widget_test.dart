@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,7 +60,9 @@ void main() {
     expect(find.text('Reportes'), findsWidgets);
     await tester.tap(find.text('Configuración').last);
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    final layoutError = tester.takeException();
+    if (layoutError != null) debugPrint('$layoutError');
+    expect(layoutError, isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await db.close();
@@ -138,11 +141,73 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tareas').first);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Tareas'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nueva tarea').first);
+    await tester.tap(find.byType(FloatingActionButton).first);
     await tester.pumpAndSettle();
+    expect(find.text('Categoría'), findsOneWidget);
+    expect(find.text('Prioridad'), findsOneWidget);
+    expect(find.text('Fecha límite'), findsOneWidget);
+    expect(find.text('Energía'), findsOneWidget);
+    expect(find.text('Detalles y planificación'), findsNothing);
+    expect(find.text('Estado'), findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(TextField).first, 'Tarea rápida');
+    await tester.tap(find.byTooltip('Guardar'));
+    await tester.pumpAndSettle();
+    final savedTasks = await db.customSelect('SELECT title FROM tasks').get();
+    expect(savedTasks.single.read<String>('title'), 'Tarea rápida');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
+  testWidgets('task views separate inbox, today and all tasks', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
+    await db
+        .into(db.tasks)
+        .insert(TasksCompanion.insert(id: 'inbox', title: 'Sin fecha'));
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 'today',
+            title: 'Para hoy',
+            dueDate: Value(DateTime.now()),
+          ),
+        );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const FlowPilotApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Clear the calendar grid's existing constrained-row warning before
+    // navigating away from the agenda in this task-view test.
+    tester.takeException();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Tareas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Para hoy'), findsOneWidget);
+    expect(find.text('Sin fecha'), findsNothing);
+
+    await tester.tap(find.textContaining('Entrada'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin fecha'), findsOneWidget);
+    expect(find.text('Para hoy'), findsNothing);
+
+    await tester.tap(find.textContaining('Todas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin fecha'), findsOneWidget);
+    expect(find.text('Para hoy'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await db.close();

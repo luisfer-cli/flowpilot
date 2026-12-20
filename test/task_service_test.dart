@@ -52,6 +52,41 @@ void main() {
     expect(subs, hasLength(1));
   });
 
+  test(
+    'updating the simple task fields preserves advanced task data',
+    () async {
+      await taskRepo.insert(
+        TasksCompanion.insert(
+          id: 'simple-edit',
+          title: 'Original',
+          description: const Value('Detalles existentes'),
+          projectId: const Value('project-1'),
+          estimatedMinutes: const Value(45),
+          recurrenceId: const Value('rule-1'),
+        ),
+      );
+
+      await taskRepo.update(
+        'simple-edit',
+        const TasksCompanion(
+          title: Value('Renombrada'),
+          status: Value('Pendiente'),
+          categoryId: Value(null),
+          priority: Value(2),
+          dueDate: Value(null),
+          energyRequired: Value(3),
+        ),
+      );
+
+      final task = await taskRepo.getById('simple-edit');
+      expect(task?.title, 'Renombrada');
+      expect(task?.description, 'Detalles existentes');
+      expect(task?.projectId, 'project-1');
+      expect(task?.estimatedMinutes, 45);
+      expect(task?.recurrenceId, 'rule-1');
+    },
+  );
+
   test('recurrence engine generates next instance via service', () async {
     // Seed a rule + recurring task.
     await db

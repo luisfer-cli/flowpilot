@@ -125,12 +125,6 @@ class TaskCard extends ConsumerWidget {
                             minutes: task.actualMinutes,
                             icon: Icons.timelapse,
                           ),
-                        if (task.energyRequired != null)
-                          Icon(
-                            Icons.bolt,
-                            size: 14,
-                            color: Colors.amber.shade700,
-                          ),
                       ],
                     ),
                   ],

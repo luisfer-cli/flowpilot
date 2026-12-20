@@ -8,6 +8,17 @@ import '../../shared/widgets.dart';
 import 'task_providers.dart';
 import 'widgets/task_card.dart';
 
+enum _TaskView { inbox, today, upcoming, all }
+
+extension on _TaskView {
+  String get label => switch (this) {
+    _TaskView.inbox => 'Entrada',
+    _TaskView.today => 'Hoy',
+    _TaskView.upcoming => 'Próximas',
+    _TaskView.all => 'Todas',
+  };
+}
+
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
 
@@ -16,7 +27,7 @@ class TasksScreen extends ConsumerStatefulWidget {
 }
 
 class _TasksScreenState extends ConsumerState<TasksScreen> {
-  String? _selectedStatus;
+  _TaskView _view = _TaskView.today;
   final _search = TextEditingController();
   String _query = '';
 
@@ -30,7 +41,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   Widget build(BuildContext context) {
     final statusesAsync = ref.watch(statusesProvider);
     final tasksAsync = ref.watch(allTasksProvider);
-    final countsAsync = ref.watch(countsByStatusProvider);
 
     return Scaffold(
       body: RefreshIndicator(
@@ -44,9 +54,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           ),
           data: (statuses) {
             final tasks = tasksAsync.valueOrNull ?? const <Task>[];
-            final counts = countsAsync.valueOrNull ?? const <String, int>{};
             final filtered = _filterTasks(tasks);
-            final grouped = _groupByStatus(filtered, statuses);
+            final grouped = _view == _TaskView.all
+                ? _groupByStatus(filtered, statuses)
+                : const <MapEntry<TaskStatus, List<Task>>>[];
 
             return CustomScrollView(
               slivers: [
@@ -94,7 +105,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                     ),
                   ),
                 ),
-                SliverToBoxAdapter(child: _buildFilters(statuses, counts)),
+                SliverToBoxAdapter(child: _buildFilters(tasks)),
                 if (_query.isNotEmpty)
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(
@@ -108,23 +119,20 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       ),
                     ),
                   ),
-                if (grouped.isEmpty)
+                if (filtered.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyState(
                       icon: Icons.task_alt,
-                      title: _query.isNotEmpty || _selectedStatus != null
-                          ? 'Sin resultados'
-                          : 'Sin tareas',
-                      subtitle: _query.isNotEmpty || _selectedStatus != null
+                      title: _query.isNotEmpty ? 'Sin resultados' : _emptyTitle,
+                      subtitle: _query.isNotEmpty
                           ? 'Prueba con otra búsqueda o filtro.'
-                          : 'Empieza por añadir algo que quieras lograr.',
-                      action: _query.isNotEmpty || _selectedStatus != null
+                          : _emptySubtitle,
+                      action: _query.isNotEmpty
                           ? TextButton(
                               onPressed: () => setState(() {
                                 _search.clear();
                                 _query = '';
-                                _selectedStatus = null;
                               }),
                               child: const Text('Limpiar filtros'),
                             )
@@ -135,11 +143,32 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             ),
                     ),
                   )
-                else
+                else if (_view == _TaskView.all) ...[
                   for (final entry in grouped)
                     SliverToBoxAdapter(
                       child: _buildSection(entry.key, entry.value),
                     ),
+                ] else
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SectionHeader(
+                            _view.label,
+                            trailing: Text('${filtered.length}'),
+                          ),
+                          const SizedBox(height: 6),
+                          for (final task in filtered)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: TaskCard(task: task),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 const SliverToBoxAdapter(child: SizedBox(height: 96)),
               ],
             );
@@ -149,23 +178,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     );
   }
 
-  Widget _buildFilters(List<TaskStatus> statuses, Map<String, int> counts) {
+  Widget _buildFilters(List<Task> tasks) {
     final chips = <Widget>[
       Padding(
         padding: const EdgeInsets.only(right: 6),
         child: FilterChip(
-          label: Text('Todas'),
-          selected: _selectedStatus == null,
-          onSelected: (_) => setState(() => _selectedStatus = null),
+          label: Text('Hoy (${_countFor(tasks, _TaskView.today)})'),
+          selected: _view == _TaskView.today,
+          onSelected: (_) => setState(() => _view = _TaskView.today),
         ),
       ),
-      for (final s in statuses)
+      for (final view in [_TaskView.inbox, _TaskView.upcoming, _TaskView.all])
         Padding(
           padding: const EdgeInsets.only(right: 6),
           child: FilterChip(
-            label: Text('${s.name} (${counts[s.name] ?? 0})'),
-            selected: _selectedStatus == s.name,
-            onSelected: (_) => setState(() => _selectedStatus = s.name),
+            label: Text('${view.label} (${_countFor(tasks, view)})'),
+            selected: _view == view,
+            onSelected: (_) => setState(() => _view = view),
           ),
         ),
     ];
@@ -212,19 +241,68 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     );
   }
 
-  List<Task> _filterTasks(List<Task> tasks) {
-    var result = tasks.where((t) => !t.isArchived).toList();
-    if (_selectedStatus != null) {
-      result = result.where((t) => t.status == _selectedStatus).toList();
-    }
-    if (_query.isNotEmpty) {
+  List<Task> _filterTasks(List<Task> tasks, {_TaskView? view, String? query}) {
+    final selectedView = view ?? _view;
+    final search = query ?? _query;
+    var result = tasks.where((task) {
+      if (task.isArchived) return false;
+      if (selectedView == _TaskView.all) return true;
+      if (selectedView == _TaskView.inbox) {
+        return task.status != kStatusCompleted &&
+            task.startDate == null &&
+            task.dueDate == null;
+      }
+      if (task.status == kStatusCompleted) return false;
+      final now = DateTime.now();
+      final todayStart = DateTime(now.year, now.month, now.day);
+      final tomorrow = todayStart.add(const Duration(days: 1));
+      final start = task.startDate;
+      final due = task.dueDate;
+      if (selectedView == _TaskView.upcoming) {
+        return (start != null && !start.isBefore(tomorrow)) ||
+            (due != null && !due.isBefore(tomorrow));
+      }
+      return task.status == kStatusInProgress ||
+          (start != null && start.isBefore(tomorrow)) ||
+          (due != null && due.isBefore(tomorrow));
+    }).toList();
+    if (search.isNotEmpty) {
       result = result.where((t) {
-        return t.title.toLowerCase().contains(_query) ||
-            (t.description?.toLowerCase().contains(_query) ?? false);
+        return t.title.toLowerCase().contains(search) ||
+            (t.description?.toLowerCase().contains(search) ?? false);
       }).toList();
     }
+    result.sort((a, b) {
+      final dueA = a.dueDate;
+      final dueB = b.dueDate;
+      if (dueA == null && dueB != null) return 1;
+      if (dueA != null && dueB == null) return -1;
+      if (dueA != null && dueB != null) {
+        final dueOrder = dueA.compareTo(dueB);
+        if (dueOrder != 0) return dueOrder;
+      }
+      return b.priority.compareTo(a.priority);
+    });
     return result;
   }
+
+  int _countFor(List<Task> tasks, _TaskView view) {
+    return _filterTasks(tasks, view: view, query: '').length;
+  }
+
+  String get _emptyTitle => switch (_view) {
+    _TaskView.inbox => 'La bandeja está vacía',
+    _TaskView.today => 'Nada pendiente para hoy',
+    _TaskView.upcoming => 'Sin tareas próximas',
+    _TaskView.all => 'Sin tareas',
+  };
+
+  String get _emptySubtitle => switch (_view) {
+    _TaskView.inbox => 'Captura aquí las tareas que aún no tienen fecha.',
+    _TaskView.today => 'Crea una tarea o disfruta el espacio libre.',
+    _TaskView.upcoming => 'Las tareas con fecha futura aparecerán aquí.',
+    _TaskView.all => 'Empieza por añadir algo que quieras lograr.',
+  };
 
   List<MapEntry<TaskStatus, List<Task>>> _groupByStatus(
     List<Task> tasks,

@@ -27,6 +27,20 @@ class CalendarRepository {
         .watch();
   }
 
+  Future<List<CalendarEvent>> getByDay(DateTime day) {
+    final start = DateTime(day.year, day.month, day.day);
+    final end = start.add(const Duration(days: 1));
+    return (_db.select(_db.calendarEvents)
+          ..where(
+            (e) =>
+                e.start.isBetweenValues(start, end) |
+                (e.start.isSmallerThanValue(start) &
+                    e.end.isBiggerOrEqualValue(start)),
+          )
+          ..orderBy([(e) => OrderingTerm(expression: e.start)]))
+        .get();
+  }
+
   Future<void> insertEvent(CalendarEventsCompanion e) =>
       _db.into(_db.calendarEvents).insert(e);
 

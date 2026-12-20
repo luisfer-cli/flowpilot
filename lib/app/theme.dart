@@ -5,17 +5,25 @@ class AppTheme {
 
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
-      surface: const Color(0xFFF7F8F5),
+      surface: const Color(0xFFF5F6F5),
       surfaceContainerLow: Colors.white,
+      surfaceContainerHighest: const Color(0xFFECEFED),
+      outlineVariant: const Color(0xFFD9DEDB),
     );
     return _base(scheme).copyWith(brightness: Brightness.light);
   }
 
   static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: Brightness.dark,
-    ).copyWith(surface: const Color(0xFF111A19));
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        ).copyWith(
+          surface: const Color(0xFF111413),
+          surfaceContainerLow: const Color(0xFF191E1C),
+          surfaceContainerHighest: const Color(0xFF252B28),
+          outlineVariant: const Color(0xFF343B37),
+        );
     return _base(scheme).copyWith(brightness: Brightness.dark);
   }
 
@@ -43,6 +51,7 @@ class AppTheme {
         centerTitle: false,
         backgroundColor: scheme.surface,
         scrolledUnderElevation: 0,
+        toolbarHeight: 64,
         titleTextStyle: TextStyle(
           color: scheme.onSurface,
           fontSize: 20,
@@ -79,7 +88,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(
             color: scheme.outlineVariant.withValues(alpha: 0.55),
           ),
@@ -89,7 +98,7 @@ class AppTheme {
         clipBehavior: Clip.antiAlias,
       ),
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         elevation: 1,
@@ -98,7 +107,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 76,
+        height: 72,
         backgroundColor: scheme.surfaceContainerLow,
         indicatorColor: scheme.primaryContainer,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -117,7 +126,18 @@ class AppTheme {
         style: ButtonStyle(
           visualDensity: VisualDensity.compact,
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        minVerticalPadding: 10,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
