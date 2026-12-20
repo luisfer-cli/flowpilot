@@ -439,6 +439,9 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
             .watch(routineCompletedTodayProvider(widget.routine.id))
             .valueOrNull ??
         false;
+    final weekAsync = ref.watch(
+      routineCompletionWeekProvider(widget.routine.id),
+    );
     final isScheduled = widget.routine.daysOfWeekJson != null;
     final completionColor = completedToday
         ? theme.colorScheme.primary
@@ -523,6 +526,15 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                       : theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
+              ),
+              const SizedBox(height: 10),
+              weekAsync.when(
+                loading: () => const SizedBox(
+                  height: 28,
+                  child: LinearProgressIndicator(minHeight: 3),
+                ),
+                error: (_, _) => const SizedBox.shrink(),
+                data: (days) => _RoutineWeekStrip(days: days),
               ),
             ],
             if (_expanded) ...[
@@ -620,6 +632,51 @@ class _RoutineStep {
   final int? durationMinutes;
 }
 
+class _RoutineWeekStrip extends StatelessWidget {
+  const _RoutineWeekStrip({required this.days});
+
+  final List<bool> days;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const labels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (var i = 0; i < days.length; i++)
+          Column(
+            children: [
+              Text(
+                labels[(DateTime.now().weekday - days.length + i + 7) % 7],
+                style: theme.textTheme.labelSmall,
+              ),
+              const SizedBox(height: 4),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: days[i]
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                ),
+                child: days[i]
+                    ? Icon(
+                        Icons.check,
+                        size: 14,
+                        color: theme.colorScheme.onPrimary,
+                      )
+                    : null,
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 final routineCompletedTodayProvider = StreamProvider.family<bool, String>((
   ref,
   routineId,
@@ -628,6 +685,20 @@ final routineCompletedTodayProvider = StreamProvider.family<bool, String>((
       .watch(routineRepositoryProvider)
       .watchCompletion(routineId, DateTime.now());
 });
+
+final routineCompletionWeekProvider = FutureProvider.family<List<bool>, String>(
+  (ref, routineId) async {
+    final repository = ref.watch(routineRepositoryProvider);
+    final today = DateTime.now();
+    return [
+      for (var offset = 6; offset >= 0; offset--)
+        await repository.isCompletedOn(
+          routineId,
+          DateTime(today.year, today.month, today.day - offset),
+        ),
+    ];
+  },
+);
 
 final routinesProvider = StreamProvider<List<Routine>>(
   (ref) => ref.watch(routineRepositoryProvider).watchAll(),
