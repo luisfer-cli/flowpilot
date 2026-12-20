@@ -349,6 +349,57 @@ class _ConfigCard extends ConsumerWidget {
           children: [
             SectionHeader('Configuración'),
             const SizedBox(height: 8),
+            Text(
+              'Presets rápidos',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _PresetChip(
+                  label: '25 / 5',
+                  selected:
+                      config.focusMinutes == 25 &&
+                      config.shortBreakMinutes == 5,
+                  onTap: () => _setPreset(
+                    controller,
+                    config,
+                    focus: 25,
+                    shortBreak: 5,
+                    longBreak: 15,
+                  ),
+                ),
+                _PresetChip(
+                  label: '50 / 10',
+                  selected:
+                      config.focusMinutes == 50 &&
+                      config.shortBreakMinutes == 10,
+                  onTap: () => _setPreset(
+                    controller,
+                    config,
+                    focus: 50,
+                    shortBreak: 10,
+                    longBreak: 20,
+                  ),
+                ),
+                _PresetChip(
+                  label: '90 / 20',
+                  selected:
+                      config.focusMinutes == 90 &&
+                      config.shortBreakMinutes == 20,
+                  onTap: () => _setPreset(
+                    controller,
+                    config,
+                    focus: 90,
+                    shortBreak: 20,
+                    longBreak: 30,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             _StepperRow(
               label: 'Foco (min)',
               value: config.focusMinutes,
@@ -412,6 +463,44 @@ class _ConfigCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  void _setPreset(
+    PomodoroController controller,
+    PomodoroConfig config, {
+    required int focus,
+    required int shortBreak,
+    required int longBreak,
+  }) {
+    controller.updateConfig(
+      PomodoroConfig(
+        focusMinutes: focus,
+        shortBreakMinutes: shortBreak,
+        longBreakMinutes: longBreak,
+        cyclesBeforeLongBreak: config.cyclesBeforeLongBreak,
+      ),
+    );
+  }
+}
+
+class _PresetChip extends StatelessWidget {
+  const _PresetChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
     );
   }
 }
@@ -659,8 +748,10 @@ class _FocusFullscreenState extends ConsumerState<_FocusFullscreen> {
             ),
             Padding(
               padding: const EdgeInsets.all(24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
                 children: [
                   if (state.isRunning)
                     FilledButton.icon(
@@ -674,7 +765,6 @@ class _FocusFullscreenState extends ConsumerState<_FocusFullscreen> {
                       icon: const Icon(Icons.play_arrow),
                       label: const Text('Continuar'),
                     ),
-                  const SizedBox(width: 16),
                   OutlinedButton.icon(
                     onPressed: controller.stop,
                     icon: const Icon(Icons.stop),
