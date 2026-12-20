@@ -207,4 +207,37 @@ class RoutineRepository {
       )..where((r) => r.routineId.equals(routineId) & r.date.equals(day))).go();
     }
   }
+
+  /// Current streak in days (consecutive days up to today with a completion).
+  Future<int> streak(String routineId) async {
+    final completions =
+        await (_db.select(_db.routineCompletions)
+              ..where((r) => r.routineId.equals(routineId))
+              ..orderBy([
+                (r) =>
+                    OrderingTerm(expression: r.date, mode: OrderingMode.desc),
+              ]))
+            .get();
+    final doneDays = completions
+        .map(
+          (completion) => DateTime(
+            completion.date.year,
+            completion.date.month,
+            completion.date.day,
+          ),
+        )
+        .toSet();
+    var cursor = DateTime.now();
+    final today = DateTime(cursor.year, cursor.month, cursor.day);
+    if (!doneDays.contains(today)) {
+      cursor = today.subtract(const Duration(days: 1));
+    }
+
+    var count = 0;
+    while (doneDays.contains(DateTime(cursor.year, cursor.month, cursor.day))) {
+      count++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return count;
+  }
 }

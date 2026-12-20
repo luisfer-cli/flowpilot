@@ -442,6 +442,7 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
     final weekAsync = ref.watch(
       routineCompletionWeekProvider(widget.routine.id),
     );
+    final streakAsync = ref.watch(routineStreakProvider(widget.routine.id));
     final isScheduled = widget.routine.daysOfWeekJson != null;
     final completionColor = completedToday
         ? theme.colorScheme.primary
@@ -458,11 +459,24 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    widget.routine.name,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.routine.name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      streakAsync.when(
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, _) => const SizedBox.shrink(),
+                        data: (streak) => _RoutineStreak(
+                          days: streak,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 if (completedToday)
@@ -506,6 +520,7 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                 await ref
                     .read(routineRepositoryProvider)
                     .toggleCompletion(widget.routine.id, DateTime.now());
+                ref.invalidate(routineStreakProvider(widget.routine.id));
               },
             ),
             if (!_expanded && isScheduled) ...[
@@ -679,6 +694,32 @@ class _RoutineWeekStrip extends StatelessWidget {
   }
 }
 
+class _RoutineStreak extends StatelessWidget {
+  const _RoutineStreak({required this.days, required this.color});
+
+  final int days;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.local_fire_department_rounded, size: 15, color: color),
+          const SizedBox(width: 4),
+          Text(
+            days == 0 ? 'Sin racha' : 'Racha de $days días',
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: color, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 final routineCompletedTodayProvider = StreamProvider.family<bool, String>((
   ref,
   routineId,
@@ -701,6 +742,13 @@ final routineCompletionWeekProvider = FutureProvider.family<List<bool>, String>(
     ];
   },
 );
+
+final routineStreakProvider = FutureProvider.family<int, String>((
+  ref,
+  routineId,
+) {
+  return ref.watch(routineRepositoryProvider).streak(routineId);
+});
 
 final routinesProvider = StreamProvider<List<Routine>>(
   (ref) => ref.watch(routineRepositoryProvider).watchAll(),

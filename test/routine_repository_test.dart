@@ -37,4 +37,22 @@ void main() {
     await repository.toggleCompletion('mobility', day);
     expect(await changes.first, isTrue);
   });
+
+  test('routine streak counts consecutive completions through today', () async {
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repository = RoutineRepository(db);
+    await repository.insert(
+      RoutinesCompanion.insert(id: 'reading', name: 'Lectura'),
+    );
+
+    final today = DateTime.now();
+    await repository.toggleCompletion('reading', today);
+    await repository.toggleCompletion(
+      'reading',
+      today.subtract(const Duration(days: 1)),
+    );
+
+    expect(await repository.streak('reading'), 2);
+  });
 }
