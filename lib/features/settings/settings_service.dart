@@ -126,6 +126,7 @@ class AppSettings {
     this.weekStartsMonday = true,
     this.notificationsEnabled = true,
     this.compactMode = false,
+    this.accentColor = AppAccentColor.teal,
   });
 
   final String languageCode;
@@ -135,6 +136,7 @@ class AppSettings {
   final bool weekStartsMonday;
   final bool notificationsEnabled;
   final bool compactMode;
+  final AppAccentColor accentColor;
 
   AppSettings copyWith({
     String? languageCode,
@@ -144,6 +146,7 @@ class AppSettings {
     bool? weekStartsMonday,
     bool? notificationsEnabled,
     bool? compactMode,
+    AppAccentColor? accentColor,
   }) {
     return AppSettings(
       languageCode: languageCode ?? this.languageCode,
@@ -153,6 +156,7 @@ class AppSettings {
       weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       compactMode: compactMode ?? this.compactMode,
+      accentColor: accentColor ?? this.accentColor,
     );
   }
 
@@ -164,6 +168,7 @@ class AppSettings {
     'weekStartsMonday': weekStartsMonday,
     'notificationsEnabled': notificationsEnabled,
     'compactMode': compactMode,
+    'accentColor': accentColor.name,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -175,6 +180,7 @@ class AppSettings {
       weekStartsMonday: json['weekStartsMonday'] as bool? ?? true,
       notificationsEnabled: json['notificationsEnabled'] as bool? ?? true,
       compactMode: json['compactMode'] as bool? ?? false,
+      accentColor: AppAccentColor.fromName(json['accentColor'] as String?),
     );
   }
 
@@ -195,4 +201,19 @@ class AppSettings {
         (item) => item.name == value,
         orElse: () => HourFormatPreference.locale,
       );
+}
+
+enum AppAccentColor {
+  teal(Color(0xFF386B68)),
+  blue(Color(0xFF356AE6)),
+  violet(Color(0xFF7654C8)),
+  orange(Color(0xFFB86628)),
+  rose(Color(0xFFB34B63));
+
+  const AppAccentColor(this.color);
+
+  final Color color;
+
+  static AppAccentColor fromName(String? value) =>
+      values.firstWhere((accent) => accent.name == value, orElse: () => teal);
 }

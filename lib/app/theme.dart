@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const seed = Color(0xFF386B68);
 
-  static ThemeData light({bool compact = false}) {
-    final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
+  static ThemeData light({bool compact = false, Color seedColor = seed}) {
+    final scheme = ColorScheme.fromSeed(seedColor: seedColor).copyWith(
       surface: const Color(0xFFF4F7F6),
       surfaceContainerLow: Colors.white,
       surfaceContainer: const Color(0xFFEEF3F1),
@@ -17,10 +17,10 @@ class AppTheme {
     ).copyWith(brightness: Brightness.light);
   }
 
-  static ThemeData dark({bool compact = false}) {
+  static ThemeData dark({bool compact = false, Color seedColor = seed}) {
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: seed,
+          seedColor: seedColor,
           brightness: Brightness.dark,
         ).copyWith(
           surface: const Color(0xFF101513),

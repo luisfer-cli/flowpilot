@@ -221,6 +221,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         (current) => current.copyWith(compactMode: value),
                       ),
                 ),
+                const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  leading: const Icon(Icons.palette_outlined),
+                  title: const Text('Color de acento'),
+                  subtitle: Text(_accentLabel(settings.accentColor)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final accent in AppAccentColor.values)
+                        Semantics(
+                          label: 'Color ${_accentLabel(accent)}',
+                          selected: settings.accentColor == accent,
+                          button: true,
+                          child: InkWell(
+                            onTap: () => ref
+                                .read(appSettingsProvider.notifier)
+                                .update(
+                                  (current) =>
+                                      current.copyWith(accentColor: accent),
+                                ),
+                            borderRadius: BorderRadius.circular(99),
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: accent.color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: settings.accentColor == accent
+                                      ? Theme.of(context).colorScheme.onSurface
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
+                              ),
+                              child: settings.accentColor == accent
+                                  ? Icon(
+                                      Icons.check,
+                                      size: 19,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -279,6 +330,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
+
+  String _accentLabel(AppAccentColor accent) => switch (accent) {
+    AppAccentColor.teal => 'Verde azulado',
+    AppAccentColor.blue => 'Azul',
+    AppAccentColor.violet => 'Violeta',
+    AppAccentColor.orange => 'Naranja',
+    AppAccentColor.rose => 'Rosa',
+  };
 
   Future<void> _exportTasks(BuildContext context, WidgetRef ref) async {
     final tasks = await ref.read(taskRepositoryProvider).watchAll().first;
