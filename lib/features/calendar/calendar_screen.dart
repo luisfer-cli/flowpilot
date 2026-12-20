@@ -1175,20 +1175,37 @@ class _WeekView extends ConsumerWidget {
         final events =
             ref.watch(calendarEventsForDayProvider(day)).valueOrNull ??
             const <CalendarEvent>[];
+        final tasks =
+            ref.watch(tasksForDayProvider(day)).valueOrNull ?? const <Task>[];
+        final openTasks = tasks
+            .where((task) => task.status != kStatusCompleted)
+            .length;
+        final isToday = isSameDay(day, DateTime.now());
         return Card(
           child: ListTile(
             leading: CircleAvatar(
+              backgroundColor: isToday
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.primaryContainer,
+              foregroundColor: isToday
+                  ? theme.colorScheme.onPrimary
+                  : theme.colorScheme.onPrimaryContainer,
               child: Text('${day.day}', style: const TextStyle(fontSize: 14)),
             ),
             title: Text(_weekdayName(day)),
-            subtitle: events.isEmpty
-                ? null
+            subtitle: events.isEmpty && openTasks == 0
+                ? const Text('Sin actividad planificada')
                 : Text(
-                    events.map((event) => event.title).join(' · '),
+                    [
+                      if (openTasks > 0)
+                        '$openTasks ${openTasks == 1 ? 'tarea' : 'tareas'}',
+                      if (events.isNotEmpty)
+                        events.map((event) => event.title).join(' · '),
+                    ].join(' · '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-            trailing: events.isEmpty
+            trailing: events.isEmpty && openTasks == 0
                 ? const Icon(Icons.chevron_right)
                 : Row(
                     mainAxisSize: MainAxisSize.min,
