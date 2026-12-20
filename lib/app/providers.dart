@@ -4,6 +4,7 @@ import '../data/local/database.dart';
 import '../data/repositories/automation_repository.dart';
 import '../data/repositories/calendar_repository.dart';
 import '../data/repositories/goal_repository.dart';
+import '../data/repositories/category_time_goal_repository.dart';
 import '../data/repositories/habit_repository.dart';
 import '../data/repositories/journal_repository.dart';
 import '../data/repositories/note_repository.dart';
@@ -43,6 +44,10 @@ final projectRepositoryProvider = Provider<ProjectRepository>(
 
 final goalRepositoryProvider = Provider<GoalRepository>(
   (ref) => GoalRepository(ref.watch(databaseProvider)),
+);
+
+final categoryTimeGoalRepositoryProvider = Provider<CategoryTimeGoalRepository>(
+  (ref) => CategoryTimeGoalRepository(ref.watch(databaseProvider)),
 );
 
 final timeBlockRepositoryProvider = Provider<TimeBlockRepository>(

@@ -7562,6 +7562,374 @@ class ActivityCategoriesCompanion extends UpdateCompanion<ActivityCategory> {
   }
 }
 
+class $CategoryTimeGoalsTable extends CategoryTimeGoals
+    with TableInfo<$CategoryTimeGoalsTable, CategoryTimeGoal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoryTimeGoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dailyTargetMinutesMeta =
+      const VerificationMeta('dailyTargetMinutes');
+  @override
+  late final GeneratedColumn<int> dailyTargetMinutes = GeneratedColumn<int>(
+    'daily_target_minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    categoryId,
+    dailyTargetMinutes,
+    active,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'category_time_goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CategoryTimeGoal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('daily_target_minutes')) {
+      context.handle(
+        _dailyTargetMinutesMeta,
+        dailyTargetMinutes.isAcceptableOrUnknown(
+          data['daily_target_minutes']!,
+          _dailyTargetMinutesMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_dailyTargetMinutesMeta);
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => const {};
+  @override
+  CategoryTimeGoal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CategoryTimeGoal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      )!,
+      dailyTargetMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_target_minutes'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoryTimeGoalsTable createAlias(String alias) {
+    return $CategoryTimeGoalsTable(attachedDatabase, alias);
+  }
+}
+
+class CategoryTimeGoal extends DataClass
+    implements Insertable<CategoryTimeGoal> {
+  final String id;
+  final String categoryId;
+  final int dailyTargetMinutes;
+  final bool active;
+  final DateTime createdAt;
+  const CategoryTimeGoal({
+    required this.id,
+    required this.categoryId,
+    required this.dailyTargetMinutes,
+    required this.active,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['category_id'] = Variable<String>(categoryId);
+    map['daily_target_minutes'] = Variable<int>(dailyTargetMinutes);
+    map['active'] = Variable<bool>(active);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CategoryTimeGoalsCompanion toCompanion(bool nullToAbsent) {
+    return CategoryTimeGoalsCompanion(
+      id: Value(id),
+      categoryId: Value(categoryId),
+      dailyTargetMinutes: Value(dailyTargetMinutes),
+      active: Value(active),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CategoryTimeGoal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CategoryTimeGoal(
+      id: serializer.fromJson<String>(json['id']),
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      dailyTargetMinutes: serializer.fromJson<int>(json['dailyTargetMinutes']),
+      active: serializer.fromJson<bool>(json['active']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'categoryId': serializer.toJson<String>(categoryId),
+      'dailyTargetMinutes': serializer.toJson<int>(dailyTargetMinutes),
+      'active': serializer.toJson<bool>(active),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CategoryTimeGoal copyWith({
+    String? id,
+    String? categoryId,
+    int? dailyTargetMinutes,
+    bool? active,
+    DateTime? createdAt,
+  }) => CategoryTimeGoal(
+    id: id ?? this.id,
+    categoryId: categoryId ?? this.categoryId,
+    dailyTargetMinutes: dailyTargetMinutes ?? this.dailyTargetMinutes,
+    active: active ?? this.active,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CategoryTimeGoal copyWithCompanion(CategoryTimeGoalsCompanion data) {
+    return CategoryTimeGoal(
+      id: data.id.present ? data.id.value : this.id,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      dailyTargetMinutes: data.dailyTargetMinutes.present
+          ? data.dailyTargetMinutes.value
+          : this.dailyTargetMinutes,
+      active: data.active.present ? data.active.value : this.active,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryTimeGoal(')
+          ..write('id: $id, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('dailyTargetMinutes: $dailyTargetMinutes, ')
+          ..write('active: $active, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, categoryId, dailyTargetMinutes, active, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CategoryTimeGoal &&
+          other.id == this.id &&
+          other.categoryId == this.categoryId &&
+          other.dailyTargetMinutes == this.dailyTargetMinutes &&
+          other.active == this.active &&
+          other.createdAt == this.createdAt);
+}
+
+class CategoryTimeGoalsCompanion extends UpdateCompanion<CategoryTimeGoal> {
+  final Value<String> id;
+  final Value<String> categoryId;
+  final Value<int> dailyTargetMinutes;
+  final Value<bool> active;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const CategoryTimeGoalsCompanion({
+    this.id = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.dailyTargetMinutes = const Value.absent(),
+    this.active = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CategoryTimeGoalsCompanion.insert({
+    required String id,
+    required String categoryId,
+    required int dailyTargetMinutes,
+    this.active = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       categoryId = Value(categoryId),
+       dailyTargetMinutes = Value(dailyTargetMinutes);
+  static Insertable<CategoryTimeGoal> custom({
+    Expression<String>? id,
+    Expression<String>? categoryId,
+    Expression<int>? dailyTargetMinutes,
+    Expression<bool>? active,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (categoryId != null) 'category_id': categoryId,
+      if (dailyTargetMinutes != null)
+        'daily_target_minutes': dailyTargetMinutes,
+      if (active != null) 'active': active,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CategoryTimeGoalsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? categoryId,
+    Value<int>? dailyTargetMinutes,
+    Value<bool>? active,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return CategoryTimeGoalsCompanion(
+      id: id ?? this.id,
+      categoryId: categoryId ?? this.categoryId,
+      dailyTargetMinutes: dailyTargetMinutes ?? this.dailyTargetMinutes,
+      active: active ?? this.active,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (dailyTargetMinutes.present) {
+      map['daily_target_minutes'] = Variable<int>(dailyTargetMinutes.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryTimeGoalsCompanion(')
+          ..write('id: $id, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('dailyTargetMinutes: $dailyTargetMinutes, ')
+          ..write('active: $active, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PomodoroSessionsTable extends PomodoroSessions
     with TableInfo<$PomodoroSessionsTable, PomodoroSession> {
   @override
@@ -13375,6 +13743,8 @@ abstract class _$FlowPilotDatabase extends GeneratedDatabase {
   late final $TimeEntriesTable timeEntries = $TimeEntriesTable(this);
   late final $ActivityCategoriesTable activityCategories =
       $ActivityCategoriesTable(this);
+  late final $CategoryTimeGoalsTable categoryTimeGoals =
+      $CategoryTimeGoalsTable(this);
   late final $PomodoroSessionsTable pomodoroSessions = $PomodoroSessionsTable(
     this,
   );
@@ -13416,6 +13786,7 @@ abstract class _$FlowPilotDatabase extends GeneratedDatabase {
     scheduleTemplateBlocks,
     timeEntries,
     activityCategories,
+    categoryTimeGoals,
     pomodoroSessions,
     habits,
     habitCompletions,
@@ -17386,6 +17757,223 @@ typedef $$ActivityCategoriesTableProcessedTableManager =
       ActivityCategory,
       PrefetchHooks Function()
     >;
+typedef $$CategoryTimeGoalsTableCreateCompanionBuilder =
+    CategoryTimeGoalsCompanion Function({
+      required String id,
+      required String categoryId,
+      required int dailyTargetMinutes,
+      Value<bool> active,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$CategoryTimeGoalsTableUpdateCompanionBuilder =
+    CategoryTimeGoalsCompanion Function({
+      Value<String> id,
+      Value<String> categoryId,
+      Value<int> dailyTargetMinutes,
+      Value<bool> active,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$CategoryTimeGoalsTableFilterComposer
+    extends Composer<_$FlowPilotDatabase, $CategoryTimeGoalsTable> {
+  $$CategoryTimeGoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dailyTargetMinutes => $composableBuilder(
+    column: $table.dailyTargetMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CategoryTimeGoalsTableOrderingComposer
+    extends Composer<_$FlowPilotDatabase, $CategoryTimeGoalsTable> {
+  $$CategoryTimeGoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dailyTargetMinutes => $composableBuilder(
+    column: $table.dailyTargetMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CategoryTimeGoalsTableAnnotationComposer
+    extends Composer<_$FlowPilotDatabase, $CategoryTimeGoalsTable> {
+  $$CategoryTimeGoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dailyTargetMinutes => $composableBuilder(
+    column: $table.dailyTargetMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CategoryTimeGoalsTableTableManager
+    extends
+        RootTableManager<
+          _$FlowPilotDatabase,
+          $CategoryTimeGoalsTable,
+          CategoryTimeGoal,
+          $$CategoryTimeGoalsTableFilterComposer,
+          $$CategoryTimeGoalsTableOrderingComposer,
+          $$CategoryTimeGoalsTableAnnotationComposer,
+          $$CategoryTimeGoalsTableCreateCompanionBuilder,
+          $$CategoryTimeGoalsTableUpdateCompanionBuilder,
+          (
+            CategoryTimeGoal,
+            BaseReferences<
+              _$FlowPilotDatabase,
+              $CategoryTimeGoalsTable,
+              CategoryTimeGoal
+            >,
+          ),
+          CategoryTimeGoal,
+          PrefetchHooks Function()
+        > {
+  $$CategoryTimeGoalsTableTableManager(
+    _$FlowPilotDatabase db,
+    $CategoryTimeGoalsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoryTimeGoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoryTimeGoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoryTimeGoalsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> categoryId = const Value.absent(),
+                Value<int> dailyTargetMinutes = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryTimeGoalsCompanion(
+                id: id,
+                categoryId: categoryId,
+                dailyTargetMinutes: dailyTargetMinutes,
+                active: active,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String categoryId,
+                required int dailyTargetMinutes,
+                Value<bool> active = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryTimeGoalsCompanion.insert(
+                id: id,
+                categoryId: categoryId,
+                dailyTargetMinutes: dailyTargetMinutes,
+                active: active,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CategoryTimeGoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$FlowPilotDatabase,
+      $CategoryTimeGoalsTable,
+      CategoryTimeGoal,
+      $$CategoryTimeGoalsTableFilterComposer,
+      $$CategoryTimeGoalsTableOrderingComposer,
+      $$CategoryTimeGoalsTableAnnotationComposer,
+      $$CategoryTimeGoalsTableCreateCompanionBuilder,
+      $$CategoryTimeGoalsTableUpdateCompanionBuilder,
+      (
+        CategoryTimeGoal,
+        BaseReferences<
+          _$FlowPilotDatabase,
+          $CategoryTimeGoalsTable,
+          CategoryTimeGoal
+        >,
+      ),
+      CategoryTimeGoal,
+      PrefetchHooks Function()
+    >;
 typedef $$PomodoroSessionsTableCreateCompanionBuilder =
     PomodoroSessionsCompanion Function({
       required String id,
@@ -20507,6 +21095,8 @@ class $FlowPilotDatabaseManager {
       $$TimeEntriesTableTableManager(_db, _db.timeEntries);
   $$ActivityCategoriesTableTableManager get activityCategories =>
       $$ActivityCategoriesTableTableManager(_db, _db.activityCategories);
+  $$CategoryTimeGoalsTableTableManager get categoryTimeGoals =>
+      $$CategoryTimeGoalsTableTableManager(_db, _db.categoryTimeGoals);
   $$PomodoroSessionsTableTableManager get pomodoroSessions =>
       $$PomodoroSessionsTableTableManager(_db, _db.pomodoroSessions);
   $$HabitsTableTableManager get habits =>

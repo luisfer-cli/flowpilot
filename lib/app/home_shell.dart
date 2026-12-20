@@ -64,6 +64,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         selected: Icons.repeat,
         label: l10n.routines,
       ),
+      (icon: Icons.flag_outlined, selected: Icons.flag, label: 'Metas'),
       (
         icon: Icons.insights_outlined,
         selected: Icons.insights,

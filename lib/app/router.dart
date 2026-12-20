@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/goals/goals_screen.dart';
 import '../features/habits/habits_module_screen.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/pomodoro/pomodoro_screen.dart';
@@ -17,6 +18,7 @@ class AppRouter {
   static const pomodoro = '/pomodoro';
   static const agenda = '/agenda';
   static const routines = '/routines';
+  static const goals = '/goals';
   static const stats = '/reports';
   static const taskEdit = '/task/edit';
   static const settings = '/settings';
@@ -59,6 +61,11 @@ class AppRouter {
                 path: routines,
                 builder: (_, _) => const HabitsModuleScreen(),
               ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: goals, builder: (_, _) => const GoalsView()),
             ],
           ),
           StatefulShellBranch(

@@ -178,6 +178,15 @@ class ActivityCategories extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+/// Daily time target associated with a category.
+class CategoryTimeGoals extends Table {
+  TextColumn get id => text()();
+  TextColumn get categoryId => text()();
+  IntColumn get dailyTargetMinutes => integer()();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 class PomodoroSessions extends Table {
   TextColumn get id => text()();
   TextColumn get taskId => text().nullable()();

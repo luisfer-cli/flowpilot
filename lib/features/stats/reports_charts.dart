@@ -562,52 +562,64 @@ class _ActivityHeatmap extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var week = 0; week < weeks; week++)
-                  SizedBox(
-                    width: cellSize,
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: 18,
-                          child: week % 4 == 0
-                              ? Text(
-                                  _monthLabel(
-                                    start.add(Duration(days: week * 7)),
-                                  ),
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                )
-                              : null,
-                        ),
-                        for (var weekday = 0; weekday < 7; weekday++)
-                          Builder(
-                            builder: (context) {
-                              final date = start.add(
-                                Duration(days: week * 7 + weekday),
-                              );
-                              return Padding(
-                                padding: EdgeInsets.only(bottom: gap),
-                                child: _HeatCell(
-                                  date: date,
-                                  value: activity[date] ?? 0,
-                                  minutes: snapshot.dailyMinutes[date] ?? 0,
-                                  taskCount:
-                                      snapshot.dailyTaskCompletions[date] ?? 0,
-                                  maxValue: maxValue,
-                                  size: cellSize,
-                                  color: colors.primary,
-                                ),
-                              );
-                            },
+          Scrollbar(
+            notificationPredicate: (notification) =>
+                notification.metrics.axis == Axis.horizontal,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var week = 0; week < weeks; week++)
+                    SizedBox(
+                      width: cellSize + gap,
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height: 18,
+                            child: week % 4 == 0
+                                ? FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      _monthLabel(
+                                        start.add(Duration(days: week * 7)),
+                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall,
+                                    ),
+                                  )
+                                : null,
                           ),
-                      ],
+                          for (var weekday = 0; weekday < 7; weekday++)
+                            Builder(
+                              builder: (context) {
+                                final date = start.add(
+                                  Duration(days: week * 7 + weekday),
+                                );
+                                return Padding(
+                                  padding: EdgeInsets.only(bottom: gap),
+                                  child: _HeatCell(
+                                    date: date,
+                                    value: activity[date] ?? 0,
+                                    minutes: snapshot.dailyMinutes[date] ?? 0,
+                                    taskCount:
+                                        snapshot.dailyTaskCompletions[date] ??
+                                        0,
+                                    maxValue: maxValue,
+                                    size: cellSize,
+                                    color: colors.primary,
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),

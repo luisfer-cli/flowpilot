@@ -40,6 +40,7 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
   Widget build(BuildContext context) {
     final runningAsync = ref.watch(runningEntryProvider);
     final entriesAsync = ref.watch(recentEntriesProvider);
+    final categoryGoalsAsync = ref.watch(categoryTimeGoalsProvider);
     final theme = Theme.of(context);
 
     return ListView(
@@ -142,6 +143,30 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _addManual(),
           ),
+        ),
+        const SizedBox(height: 20),
+        SectionHeader(
+          'Metas diarias por categoría',
+          trailing: IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: 'Nueva meta de tiempo',
+            onPressed: () => _editCategoryGoal(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        categoryGoalsAsync.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (error, _) => Text('$error'),
+          data: (goals) => goals.isEmpty
+              ? const Text(
+                  'Define, por ejemplo, 3 horas diarias para Ajedrez. '
+                  'Se acumulará cualquier tiempo registrado con esa categoría.',
+                )
+              : Column(
+                  children: [
+                    for (final goal in goals) _CategoryTimeGoalTile(goal: goal),
+                  ],
+                ),
         ),
         const SizedBox(height: 20),
         SectionHeader(
@@ -353,6 +378,96 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
       ),
     );
   }
+
+  Future<void> _editCategoryGoal([CategoryTimeGoal? goal]) async {
+    final categories =
+        ref.read(globalCategoriesProvider).valueOrNull ?? const <Category>[];
+    if (categories.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Crea una categoría antes de definir una meta.'),
+        ),
+      );
+      return;
+    }
+    String? categoryId = goal?.categoryId;
+    final hours = TextEditingController(
+      text: ((goal?.dailyTargetMinutes ?? 60) ~/ 60).toString(),
+    );
+    final minutes = TextEditingController(
+      text: ((goal?.dailyTargetMinutes ?? 60) % 60).toString(),
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            goal == null ? 'Nueva meta diaria' : 'Editar meta diaria',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: categoryId,
+                decoration: const InputDecoration(labelText: 'Categoría'),
+                items: [
+                  for (final category in categories)
+                    DropdownMenuItem(
+                      value: category.id,
+                      child: Text(category.name),
+                    ),
+                ],
+                onChanged: (value) => setDialogState(() => categoryId = value),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: hours,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Horas'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: minutes,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Minutos'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final total =
+                    (int.tryParse(hours.text) ?? 0) * 60 +
+                    (int.tryParse(minutes.text) ?? 0);
+                if (categoryId == null || total <= 0) return;
+                await ref
+                    .read(categoryTimeGoalRepositoryProvider)
+                    .upsert(categoryId: categoryId!, dailyTargetMinutes: total);
+                if (dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop();
+                }
+              },
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    hours.dispose();
+    minutes.dispose();
+  }
 }
 
 class _StartTrackingSheet extends ConsumerStatefulWidget {
@@ -362,6 +477,79 @@ class _StartTrackingSheet extends ConsumerStatefulWidget {
   @override
   ConsumerState<_StartTrackingSheet> createState() =>
       _StartTrackingSheetState();
+}
+
+class _CategoryTimeGoalTile extends ConsumerWidget {
+  const _CategoryTimeGoalTile({required this.goal});
+
+  final CategoryTimeGoal goal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categories =
+        ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
+    final category = categories
+        .where((item) => item.id == goal.categoryId)
+        .firstOrNull;
+    final minutesAsync = ref.watch(
+      categoryMinutesTodayProvider(goal.categoryId),
+    );
+    final target = goal.dailyTargetMinutes;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    category?.name ?? 'Categoría eliminada',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Eliminar meta',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => ref
+                      .read(categoryTimeGoalRepositoryProvider)
+                      .delete(goal.id),
+                ),
+              ],
+            ),
+            minutesAsync.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (_, _) => const Text('No se pudo calcular el progreso'),
+              data: (minutes) {
+                final progress = (minutes / target).clamp(0.0, 1.0);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LinearProgressIndicator(value: progress),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${_formatGoalMinutes(minutes)} de '
+                      '${_formatGoalMinutes(target)} hoy',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatGoalMinutes(int value) {
+    final hours = value ~/ 60;
+    final minutes = value % 60;
+    if (hours == 0) return '$minutes min';
+    return minutes == 0 ? '$hours h' : '$hours h $minutes min';
+  }
 }
 
 class _StartTrackingSheetState extends ConsumerState<_StartTrackingSheet> {
@@ -460,6 +648,15 @@ final runningEntryProvider = StreamProvider<TimeEntry?>(
 
 final recentEntriesProvider = StreamProvider<List<TimeEntry>>(
   (ref) => ref.watch(timeEntryRepositoryProvider).watchAll(limit: 50),
+);
+
+final categoryTimeGoalsProvider = StreamProvider<List<CategoryTimeGoal>>(
+  (ref) => ref.watch(categoryTimeGoalRepositoryProvider).watchAll(),
+);
+
+final categoryMinutesTodayProvider = FutureProvider.family<int, String>(
+  (ref, categoryId) =>
+      ref.watch(categoryTimeGoalRepositoryProvider).minutesToday(categoryId),
 );
 
 final projectNameForTaskProvider2 = FutureProvider.family<String?, String>((

@@ -27,6 +27,7 @@ part 'database.g.dart';
     ScheduleTemplateBlocks,
     TimeEntries,
     ActivityCategories,
+    CategoryTimeGoals,
     PomodoroSessions,
     Habits,
     HabitCompletions,
@@ -48,7 +49,7 @@ class FlowPilotDatabase extends _$FlowPilotDatabase {
   FlowPilotDatabase.overridden() : super(_openOverride());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -98,6 +99,9 @@ class FlowPilotDatabase extends _$FlowPilotDatabase {
       }
       if (from < 6) {
         await m.createTable(routineCompletions);
+      }
+      if (from < 7) {
+        await m.createTable(categoryTimeGoals);
       }
     },
   );
