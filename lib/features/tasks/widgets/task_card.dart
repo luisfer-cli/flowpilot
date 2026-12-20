@@ -31,10 +31,15 @@ class TaskCard extends ConsumerWidget {
 
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => goToTaskEdit(context, id: task.id),
         child: Padding(
-          padding: EdgeInsets.all(dense ? 10 : 12),
+          padding: EdgeInsets.fromLTRB(
+            dense ? 10 : 14,
+            dense ? 10 : 13,
+            10,
+            dense ? 10 : 13,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

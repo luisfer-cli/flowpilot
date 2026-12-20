@@ -212,4 +212,38 @@ void main() {
     await tester.pumpAndSettle();
     await db.close();
   });
+
+  testWidgets('focus and routines fit a narrow phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const FlowPilotApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Pomodoro'));
+    await tester.pumpAndSettle();
+    final pomodoroError = tester.takeException();
+    if (pomodoroError != null) debugPrint('$pomodoroError');
+    expect(pomodoroError, isNull);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Rutinas'));
+    await tester.pumpAndSettle();
+    final routinesError = tester.takeException();
+    if (routinesError != null) debugPrint('$routinesError');
+    expect(routinesError, isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
 }

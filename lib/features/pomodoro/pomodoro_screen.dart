@@ -251,8 +251,10 @@ class _TimerCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 if (!state.isRunning &&
                     state.timeLeftSeconds < state.totalSeconds) ...[
@@ -261,14 +263,12 @@ class _TimerCard extends StatelessWidget {
                     icon: const Icon(Icons.play_arrow),
                     label: const Text('Continuar'),
                   ),
-                  const SizedBox(width: 12),
                 ] else if (state.isRunning) ...[
                   FilledButton.icon(
                     onPressed: controller.pause,
                     icon: const Icon(Icons.pause),
                     label: const Text('Pausar'),
                   ),
-                  const SizedBox(width: 12),
                   OutlinedButton.icon(
                     onPressed: controller.stop,
                     icon: const Icon(Icons.stop),
@@ -286,7 +286,6 @@ class _TimerCard extends StatelessWidget {
                     label: const Text('Iniciar'),
                   ),
                 ],
-                const SizedBox(width: 12),
                 OutlinedButton.icon(
                   onPressed: controller.skip,
                   icon: const Icon(Icons.skip_next),

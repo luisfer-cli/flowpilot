@@ -24,14 +24,28 @@ class ModuleTabHost extends StatelessWidget {
       length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
-          toolbarHeight: showTitle ? kToolbarHeight : 0,
+          toolbarHeight: showTitle ? 68 : 0,
           title: showTitle ? Text(title) : null,
           actions: actions,
-          bottom: TabBar(
-            isScrollable: tabs.length > 4,
-            tabs: [
-              for (final t in tabs) Tab(icon: Icon(t.icon), text: t.label),
-            ],
+          bottom: PreferredSize(
+            // Icon + label tabs need more than the default single-line tab
+            // height. Keep the declared size in sync with the child so the
+            // AppBar does not overflow on compact phones.
+            preferredSize: const Size.fromHeight(90),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: TabBar(
+                isScrollable: tabs.length > 4,
+                tabs: [
+                  for (final t in tabs)
+                    Tab(
+                      icon: Icon(t.icon, size: 19),
+                      text: t.label,
+                      iconMargin: const EdgeInsets.only(bottom: 2),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
         body: TabBarView(children: [for (final t in tabs) t.body]),
