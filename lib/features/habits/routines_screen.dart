@@ -439,7 +439,14 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
             .watch(routineCompletedTodayProvider(widget.routine.id))
             .valueOrNull ??
         false;
+    final isScheduled = widget.routine.daysOfWeekJson != null;
+    final completionColor = completedToday
+        ? theme.colorScheme.primary
+        : theme.colorScheme.outlineVariant;
     return Card(
+      color: completedToday
+          ? theme.colorScheme.primaryContainer.withValues(alpha: .52)
+          : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -455,6 +462,12 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                     ),
                   ),
                 ),
+                if (completedToday)
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: theme.colorScheme.primary,
+                    size: 21,
+                  ),
                 IconButton(
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: 'Editar rutina',
@@ -490,13 +503,28 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                     .toggleCompletion(widget.routine.id, DateTime.now());
               },
             ),
-            if (!_expanded && widget.routine.daysOfWeekJson != null)
+            if (!_expanded && isScheduled) ...[
+              const SizedBox(height: 2),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: completedToday ? 1 : 0,
+                  minHeight: 5,
+                  backgroundColor: completionColor.withValues(alpha: .14),
+                  valueColor: AlwaysStoppedAnimation(completionColor),
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 'Programada · ${_formatTime(widget.routine.timeOfDayMinutes)}–${_formatTime(widget.routine.endTimeMinutes)}',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: completedToday
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+            ],
             if (_expanded) ...[
               const Divider(height: 1),
               const SizedBox(height: 4),

@@ -40,6 +40,13 @@ class ReportsDashboard extends StatelessWidget {
               : _CategoryBars(values: snapshot.categoryMinutes, colors: colors),
         ),
         const SizedBox(height: 14),
+        _ChartCard(
+          title: 'Actividad diaria',
+          subtitle: 'Tiempo registrado y tareas completadas',
+          icon: Icons.bar_chart_rounded,
+          child: _DailyActivityChart(snapshot: snapshot, colors: colors),
+        ),
+        const SizedBox(height: 14),
         _ResponsiveCharts(
           first: _ChartCard(
             title: 'Rutinas',
@@ -412,6 +419,84 @@ class _RoutineChart extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DailyActivityChart extends StatelessWidget {
+  const _DailyActivityChart({required this.snapshot, required this.colors});
+
+  final ReportsSnapshot snapshot;
+  final _ChartColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = <DateTime>{
+      ...snapshot.dailyMinutes.keys,
+      ...snapshot.dailyTaskCompletions.keys,
+    }.toList()..sort();
+    final visibleDays = days.length > 14
+        ? days.sublist(days.length - 14)
+        : days;
+    if (visibleDays.isEmpty) {
+      return const _ChartEmpty(message: 'Aún no hay actividad registrada');
+    }
+    final maxMinutes = visibleDays
+        .map((day) => snapshot.dailyMinutes[day] ?? 0)
+        .fold<int>(0, math.max);
+    return Semantics(
+      label: 'Actividad diaria: ${visibleDays.length} días',
+      child: SizedBox(
+        height: 150,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final day in visibleDays)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${snapshot.dailyTaskCompletions[day] ?? 0}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FractionallySizedBox(
+                            heightFactor: maxMinutes == 0
+                                ? .02
+                                : ((snapshot.dailyMinutes[day] ?? 0) /
+                                          maxMinutes)
+                                      .clamp(.02, 1),
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${day.day}/${day.month}',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

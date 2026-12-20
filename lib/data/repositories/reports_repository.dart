@@ -27,6 +27,8 @@ class ReportsSnapshot {
     required this.plannedRoutineMinutes,
     required this.completedRoutineMinutes,
     required this.plannedScheduleMinutes,
+    this.dailyMinutes = const {},
+    this.dailyTaskCompletions = const {},
   });
 
   final int totalMinutes;
@@ -42,6 +44,8 @@ class ReportsSnapshot {
   final int plannedRoutineMinutes;
   final int completedRoutineMinutes;
   final int plannedScheduleMinutes;
+  final Map<DateTime, int> dailyMinutes;
+  final Map<DateTime, int> dailyTaskCompletions;
 
   double get routineCompletionRate => plannedRoutineCount == 0
       ? 0
@@ -66,6 +70,7 @@ class ReportsRepository {
     var pomodoroMinutes = 0;
     var pomodoroSessions = 0;
     final categoryMinutes = <String, int>{};
+    final dailyMinutes = <DateTime, int>{};
     for (final entry in entries) {
       final minutes = entry.durationMinutes ?? 0;
       final categoryId = entry.categoryId ?? taskById[entry.taskId]?.categoryId;
@@ -73,6 +78,8 @@ class ReportsRepository {
         continue;
       }
       totalMinutes += minutes;
+      final day = _dayOnly(entry.start);
+      dailyMinutes[day] = (dailyMinutes[day] ?? 0) + minutes;
       if (entry.source == 'pomodoro' || entry.taskId != null) {
         focusMinutes += minutes;
       }
@@ -100,6 +107,7 @@ class ReportsRepository {
     var completedTasks = 0;
     var pendingTasks = 0;
     final categoryTaskCompletions = <String, int>{};
+    final dailyTaskCompletions = <DateTime, int>{};
     for (final task in tasks) {
       if (task.isArchived ||
           (filter.categoryId != null && task.categoryId != filter.categoryId)) {
@@ -110,6 +118,8 @@ class ReportsRepository {
           task.completedAt!.isBetween(filter.start, filter.end);
       if (task.status == 'Completada' && relevant) {
         completedTasks++;
+        final day = _dayOnly(task.completedAt!);
+        dailyTaskCompletions[day] = (dailyTaskCompletions[day] ?? 0) + 1;
         final categoryId = task.categoryId;
         if (categoryId != null) {
           final name = categoryNames[categoryId] ?? 'Sin categoría';
@@ -199,6 +209,8 @@ class ReportsRepository {
       plannedRoutineMinutes: plannedRoutineMinutes,
       completedRoutineMinutes: completedRoutineMinutes,
       plannedScheduleMinutes: plannedScheduleMinutes,
+      dailyMinutes: dailyMinutes,
+      dailyTaskCompletions: dailyTaskCompletions,
     );
   }
 
