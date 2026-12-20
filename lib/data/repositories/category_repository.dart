@@ -41,18 +41,25 @@ class CategoryRepository {
   }
 
   Future<void> seedIfNeeded() async {
+    const seededKey = 'default_categories_seeded_v1';
+    if (await _db.getSetting(seededKey) == 'true') return;
+
     final existing = await _db.select(_db.categories).get();
-    if (existing.isNotEmpty) return;
-    for (final name in const [
-      'Trabajo',
-      'Universidad',
-      'Personal',
-      'Salud',
-      'Pasatiempo',
-    ]) {
-      await insert(
-        CategoriesCompanion.insert(id: name.toLowerCase(), name: name),
-      );
+    // Mark populated legacy installs as initialized too. An empty catalogue
+    // after this point is intentional (the user may have deleted every item).
+    if (existing.isEmpty) {
+      for (final name in const [
+        'Trabajo',
+        'Universidad',
+        'Personal',
+        'Salud',
+        'Pasatiempo',
+      ]) {
+        await insert(
+          CategoriesCompanion.insert(id: name.toLowerCase(), name: name),
+        );
+      }
     }
+    await _db.setSetting(seededKey, 'true');
   }
 }

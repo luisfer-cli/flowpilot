@@ -21,4 +21,22 @@ void main() {
       ]),
     );
   });
+
+  test(
+    'does not recreate default categories after the user deletes them',
+    () async {
+      final db = FlowPilotDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = CategoryRepository(db);
+
+      await repo.seedIfNeeded();
+      final seeded = await repo.watchAll().first;
+      for (final category in seeded) {
+        await repo.delete(category.id);
+      }
+
+      await repo.seedIfNeeded();
+      expect(await repo.watchAll().first, isEmpty);
+    },
+  );
 }

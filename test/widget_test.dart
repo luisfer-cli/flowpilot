@@ -23,8 +23,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Bienvenido a FlowPilot'), findsOneWidget);
+    await tester.tap(find.text('Saltar tour'));
+    await tester.pumpAndSettle();
     expect(find.text('Tareas'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
+    expect(await db.getSetting('first_run_tour_completed_v1'), 'true');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -41,6 +45,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
     final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],
@@ -60,6 +65,36 @@ void main() {
     await db.close();
   });
 
+  testWidgets('first-run tour ends with category management', (tester) async {
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const FlowPilotApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Adapta tus categorías'), findsOneWidget);
+    await tester.tap(find.text('Agregar o quitar categorías'));
+    await tester.pumpAndSettle();
+    expect(find.text('Categorías globales'), findsOneWidget);
+
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Empezar'));
+    await tester.pumpAndSettle();
+    expect(await db.getSetting('first_run_tour_completed_v1'), 'true');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
   testWidgets('Desktop uses the rail and opens settings without overflow', (
     tester,
   ) async {
@@ -70,6 +105,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
     final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],
@@ -94,6 +130,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
     final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],

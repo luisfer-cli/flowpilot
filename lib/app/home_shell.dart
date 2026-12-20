@@ -1,14 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app/router.dart';
+import '../app/providers.dart';
+import '../features/onboarding/first_run_tour.dart';
 import '../l10n/app_localizations.dart';
 import '../shared/widgets.dart';
 
-class HomeShell extends StatelessWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
+
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell> {
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+  bool _tourChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _tourChecked) return;
+      _tourChecked = true;
+      final db = ref.read(databaseProvider);
+      if (await db.getSetting('first_run_tour_completed_v1') == 'true') return;
+      if (!mounted) return;
+      final completed = await showFirstRunTour(context);
+      if (completed) {
+        await db.setSetting('first_run_tour_completed_v1', 'true');
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
