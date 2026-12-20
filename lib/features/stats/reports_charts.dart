@@ -47,6 +47,13 @@ class ReportsDashboard extends StatelessWidget {
           child: _DailyActivityChart(snapshot: snapshot, colors: colors),
         ),
         const SizedBox(height: 14),
+        _ChartCard(
+          title: 'Mapa de consistencia',
+          subtitle: 'Tu ritmo diario, como un calendario de contribuciones',
+          icon: Icons.grid_view_rounded,
+          child: _ActivityHeatmap(snapshot: snapshot, colors: colors),
+        ),
+        const SizedBox(height: 14),
         _ResponsiveCharts(
           first: _ChartCard(
             title: 'Rutinas',
@@ -499,6 +506,205 @@ class _DailyActivityChart extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ActivityHeatmap extends StatelessWidget {
+  const _ActivityHeatmap({required this.snapshot, required this.colors});
+
+  final ReportsSnapshot snapshot;
+  final _ChartColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final activity = <DateTime, int>{};
+    for (final day in {
+      ...snapshot.dailyMinutes.keys,
+      ...snapshot.dailyTaskCompletions.keys,
+    }) {
+      activity[day] =
+          (snapshot.dailyMinutes[day] ?? 0) +
+          (snapshot.dailyTaskCompletions[day] ?? 0) * 10;
+    }
+    if (activity.isEmpty) {
+      return const _ChartEmpty(message: 'Aún no hay actividad para mostrar');
+    }
+
+    final sorted = activity.keys.toList()..sort();
+    var start = sorted.first;
+    var end = sorted.last;
+    start = start.subtract(Duration(days: start.weekday - 1));
+    end = end.add(Duration(days: 7 - end.weekday));
+    final totalDays = end.difference(start).inDays + 1;
+    final weeks = (totalDays / 7).ceil();
+    final maxValue = activity.values.fold<int>(0, math.max);
+    final cellSize = 15.0;
+    final gap = 3.0;
+
+    return Semantics(
+      label: 'Mapa de consistencia de ${activity.length} días',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var week = 0; week < weeks; week++)
+                  SizedBox(
+                    width: cellSize,
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 18,
+                          child: week % 4 == 0
+                              ? Text(
+                                  _monthLabel(
+                                    start.add(Duration(days: week * 7)),
+                                  ),
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                )
+                              : null,
+                        ),
+                        for (var weekday = 0; weekday < 7; weekday++)
+                          Builder(
+                            builder: (context) {
+                              final date = start.add(
+                                Duration(days: week * 7 + weekday),
+                              );
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: gap),
+                                child: _HeatCell(
+                                  date: date,
+                                  value: activity[date] ?? 0,
+                                  minutes: snapshot.dailyMinutes[date] ?? 0,
+                                  taskCount:
+                                      snapshot.dailyTaskCompletions[date] ?? 0,
+                                  maxValue: maxValue,
+                                  size: cellSize,
+                                  color: colors.primary,
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text('Menos', style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(width: 6),
+              for (final level in [0, 1, 2, 3, 4]) ...[
+                _HeatLegendCell(
+                  color: _heatColor(colors.primary, level / 4),
+                  size: 12,
+                ),
+                const SizedBox(width: 3),
+              ],
+              Text('Más', style: Theme.of(context).textTheme.labelSmall),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _monthLabel(DateTime date) {
+    const labels = [
+      'Ene',
+      'Feb',
+      'Mar',
+      'Abr',
+      'May',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dic',
+    ];
+    return labels[date.month - 1];
+  }
+}
+
+class _HeatCell extends StatelessWidget {
+  const _HeatCell({
+    required this.date,
+    required this.value,
+    required this.minutes,
+    required this.taskCount,
+    required this.maxValue,
+    required this.size,
+    required this.color,
+  });
+
+  final DateTime date;
+  final int value;
+  final int minutes;
+  final int taskCount;
+  final int maxValue;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final activityLabel = value == 0
+        ? 'Sin actividad'
+        : [
+            if (minutes > 0) '$minutes min',
+            if (taskCount > 0)
+              '$taskCount ${taskCount == 1 ? 'tarea' : 'tareas'}',
+          ].join(' · ');
+    return Tooltip(
+      message: '${date.day}/${date.month}: $activityLabel',
+      child: _HeatLegendCell(
+        color: _heatColor(color, maxValue == 0 ? 0 : value / maxValue),
+        size: size,
+        semanticLabel: '${date.day}/${date.month}: $activityLabel',
+      ),
+    );
+  }
+}
+
+class _HeatLegendCell extends StatelessWidget {
+  const _HeatLegendCell({
+    required this.color,
+    required this.size,
+    this.semanticLabel,
+  });
+
+  final Color color;
+  final double size;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabel,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+    );
+  }
+}
+
+Color _heatColor(Color color, double ratio) {
+  if (ratio <= 0) {
+    return color.withValues(alpha: .09);
+  }
+  final alpha = (.2 + ratio.clamp(0.0, 1.0) * .8).clamp(.2, 1.0);
+  return color.withValues(alpha: alpha);
 }
 
 class _ScheduleChart extends StatelessWidget {
