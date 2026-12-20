@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -242,8 +243,13 @@ class _RoutineCard extends ConsumerStatefulWidget {
 
 class _RoutineCardState extends ConsumerState<_RoutineCard> {
   final _stepCtrl = TextEditingController();
+  final _stepMinutesCtrl = TextEditingController();
   bool _expanded = false;
-  late List<String> _steps;
+  late List<_RoutineStep> _steps;
+  Timer? _stepTimer;
+  int? _activeStep;
+  int _secondsLeft = 0;
+  bool _timerRunning = false;
 
   @override
   void initState() {
@@ -251,10 +257,19 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
     _steps = _parseSteps(widget.routine.stepsJson);
   }
 
-  List<String> _parseSteps(String? json) {
+  List<_RoutineStep> _parseSteps(String? json) {
     if (json == null || json.isEmpty) return const [];
     try {
-      return (jsonDecode(json) as List).map((e) => e.toString()).toList();
+      return (jsonDecode(json) as List).map((item) {
+        if (item is Map) {
+          return _RoutineStep(
+            title: item['title']?.toString() ?? '',
+            durationMinutes: (item['durationMinutes'] as num?)?.toInt(),
+          );
+        }
+        // Preserve routines created before steps had optional durations.
+        return _RoutineStep(title: item.toString());
+      }).toList();
     } catch (_) {
       return const [];
     }
@@ -265,34 +280,165 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
         .read(routineRepositoryProvider)
         .update(
           widget.routine.id,
-          RoutinesCompanion(stepsJson: Value(jsonEncode(_steps))),
+          RoutinesCompanion(
+            stepsJson: Value(
+              jsonEncode(
+                _steps
+                    .map(
+                      (step) => {
+                        'title': step.title,
+                        'durationMinutes': step.durationMinutes,
+                      },
+                    )
+                    .toList(),
+              ),
+            ),
+          ),
         );
   }
 
-  void _addStep() {
+  Future<void> _addStep() async {
     final text = _stepCtrl.text.trim();
     if (text.isEmpty) return;
+    final minutes = int.tryParse(_stepMinutesCtrl.text.trim());
+    if (_stepMinutesCtrl.text.trim().isNotEmpty &&
+        (minutes == null || minutes <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('El tiempo debe ser mayor que cero.')),
+      );
+      return;
+    }
     setState(() {
-      _steps.add(text);
+      _steps.add(_RoutineStep(title: text, durationMinutes: minutes));
       _stepCtrl.clear();
+      _stepMinutesCtrl.clear();
     });
-    _saveSteps();
+    await _saveSteps();
   }
 
-  void _removeStep(int i) {
+  Future<void> _removeStep(int i) async {
+    if (_activeStep == i) _stopTimer();
     setState(() => _steps.removeAt(i));
-    _saveSteps();
+    await _saveSteps();
+  }
+
+  Future<void> _editStep(int index) async {
+    final current = _steps[index];
+    final title = TextEditingController(text: current.title);
+    final minutes = TextEditingController(
+      text: current.durationMinutes?.toString() ?? '',
+    );
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Editar paso'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: title,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Paso'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: minutes,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Tiempo aproximado (minutos)',
+                hintText: 'Opcional',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    final updatedTitle = title.text.trim();
+    final updatedMinutes = int.tryParse(minutes.text.trim());
+    final hasMinutes = minutes.text.trim().isNotEmpty;
+    title.dispose();
+    minutes.dispose();
+    if (save != true || updatedTitle.isEmpty) return;
+    if (hasMinutes && (updatedMinutes == null || updatedMinutes <= 0)) {
+      return;
+    }
+    setState(() {
+      _steps[index] = _RoutineStep(
+        title: updatedTitle,
+        durationMinutes: updatedMinutes,
+      );
+    });
+    await _saveSteps();
+  }
+
+  void _toggleStepTimer(int index) {
+    if (_activeStep == index && _timerRunning) {
+      _stepTimer?.cancel();
+      setState(() => _timerRunning = false);
+      return;
+    }
+    if (_activeStep != index) {
+      _stepTimer?.cancel();
+      setState(() {
+        _activeStep = index;
+        _secondsLeft = (_steps[index].durationMinutes ?? 0) * 60;
+        _timerRunning = true;
+      });
+    } else {
+      setState(() => _timerRunning = true);
+    }
+    _stepTimer?.cancel();
+    _stepTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_secondsLeft <= 1) {
+        timer.cancel();
+        setState(() {
+          _secondsLeft = 0;
+          _timerRunning = false;
+        });
+        return;
+      }
+      setState(() => _secondsLeft--);
+    });
+  }
+
+  void _stopTimer() {
+    _stepTimer?.cancel();
+    _stepTimer = null;
+    _activeStep = null;
+    _timerRunning = false;
+    _secondsLeft = 0;
   }
 
   @override
   void dispose() {
+    _stepTimer?.cancel();
     _stepCtrl.dispose();
+    _stepMinutesCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final completedToday =
+        ref
+            .watch(routineCompletedTodayProvider(widget.routine.id))
+            .valueOrNull ??
+        false;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -328,11 +474,22 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
             ),
             if (!_expanded && _steps.isNotEmpty)
               Text(
-                '${_steps.length} paso(s)',
+                '${_steps.length} paso(s) · ${_steps.fold<int>(0, (total, step) => total + (step.durationMinutes ?? 0))} min aprox.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),
               ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Completada hoy'),
+              value: completedToday,
+              onChanged: (value) async {
+                await ref
+                    .read(routineRepositoryProvider)
+                    .toggleCompletion(widget.routine.id, DateTime.now());
+              },
+            ),
             if (!_expanded && widget.routine.daysOfWeekJson != null)
               Text(
                 'Programada · ${_formatTime(widget.routine.timeOfDayMinutes)}–${_formatTime(widget.routine.endTimeMinutes)}',
@@ -348,10 +505,40 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Text('${i + 1}.', style: theme.textTheme.bodyMedium),
-                  title: Text(_steps[i]),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: () => _removeStep(i),
+                  title: Text(_steps[i].title),
+                  subtitle: _activeStep == i
+                      ? Text(
+                          'Restante: ${(_secondsLeft ~/ 60).toString().padLeft(2, '0')}:${(_secondsLeft % 60).toString().padLeft(2, '0')}',
+                        )
+                      : _steps[i].durationMinutes == null
+                      ? null
+                      : Text('Aprox. ${_steps[i].durationMinutes} min'),
+                  trailing: Wrap(
+                    spacing: 0,
+                    children: [
+                      if (_steps[i].durationMinutes != null)
+                        IconButton(
+                          tooltip: _timerRunning && _activeStep == i
+                              ? 'Pausar temporizador'
+                              : 'Iniciar temporizador',
+                          icon: Icon(
+                            _timerRunning && _activeStep == i
+                                ? Icons.pause_circle_outline
+                                : Icons.play_circle_outline,
+                          ),
+                          onPressed: () => _toggleStepTimer(i),
+                        ),
+                      IconButton(
+                        tooltip: 'Editar paso',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _editStep(i),
+                      ),
+                      IconButton(
+                        tooltip: 'Eliminar paso',
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () => _removeStep(i),
+                      ),
+                    ],
                   ),
                 ),
               Row(
@@ -366,8 +553,24 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                       onSubmitted: (_) => _addStep(),
                     ),
                   ),
+                  SizedBox(
+                    width: 90,
+                    child: TextField(
+                      controller: _stepMinutesCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        hintText: 'Min',
+                        isDense: true,
+                      ),
+                      onSubmitted: (_) => _addStep(),
+                    ),
+                  ),
                   IconButton(icon: const Icon(Icons.add), onPressed: _addStep),
                 ],
+              ),
+              Text(
+                'El tiempo es opcional y aproximado.',
+                style: theme.textTheme.bodySmall,
               ),
             ],
           ],
@@ -381,6 +584,22 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
     return '${(value ~/ 60).toString().padLeft(2, '0')}:${(value % 60).toString().padLeft(2, '0')}';
   }
 }
+
+class _RoutineStep {
+  const _RoutineStep({required this.title, this.durationMinutes});
+
+  final String title;
+  final int? durationMinutes;
+}
+
+final routineCompletedTodayProvider = StreamProvider.family<bool, String>((
+  ref,
+  routineId,
+) {
+  return ref
+      .watch(routineRepositoryProvider)
+      .watchCompletion(routineId, DateTime.now());
+});
 
 final routinesProvider = StreamProvider<List<Routine>>(
   (ref) => ref.watch(routineRepositoryProvider).watchAll(),

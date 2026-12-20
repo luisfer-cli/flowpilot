@@ -180,6 +180,14 @@ class RoutineRepository {
         null;
   }
 
+  Stream<bool> watchCompletion(String routineId, DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    return (_db.select(_db.routineCompletions)
+          ..where((r) => r.routineId.equals(routineId) & r.date.equals(day)))
+        .watchSingleOrNull()
+        .map((completion) => completion != null);
+  }
+
   Future<void> toggleCompletion(String routineId, DateTime date) async {
     final day = DateTime(date.year, date.month, date.day);
     final existing =
