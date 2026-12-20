@@ -36,77 +36,106 @@ class DashboardScreen extends ConsumerWidget {
     };
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(tasksForDayProvider(today));
-          ref.invalidate(allTasksProvider);
-        },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 112),
-          children: [
-            _DashboardHeader(greeting: greeting, date: now),
-            const SizedBox(height: 20),
-            _TodayHero(
-              completed: completedToday,
-              total: todayTasks.length,
-              progress: progress,
-              openTasks: openTasks,
-              onAgenda: () => context.go(AppRouter.agenda),
+      body: LayoutBuilder(
+        builder: (context, constraints) => RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(tasksForDayProvider(today));
+            ref.invalidate(allTasksProvider);
+          },
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              constraints.maxWidth > 960
+                  ? (constraints.maxWidth - 920) / 2
+                  : 16,
+              24,
+              constraints.maxWidth > 960
+                  ? (constraints.maxWidth - 920) / 2
+                  : 16,
+              112,
             ),
-            const SizedBox(height: 16),
-            _QuickActions(
-              onTask: () => goToTaskEdit(context),
-              onFocus: () => context.go(AppRouter.pomodoro),
-              onAgenda: () => context.go(AppRouter.agenda),
-            ),
-            const SizedBox(height: 22),
-            SectionHeader(
-              'Tareas de hoy',
-              icon: Icons.today_rounded,
-              trailing: Text('${todayTasks.length}'),
-            ),
-            const SizedBox(height: 10),
-            tasksAsync.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (error, _) =>
-                  Text('No se pudieron cargar las tareas: $error'),
-              data: (tasks) {
-                final visible = tasks
-                    .where((task) => task.status != kStatusCompleted)
-                    .take(4)
-                    .toList();
-                if (visible.isEmpty) {
-                  return const EmptyState(
-                    icon: Icons.check_circle_outline_rounded,
-                    title: 'Todo despejado',
-                    subtitle: 'No tienes tareas pendientes para hoy.',
-                  );
-                }
-                return Column(
-                  children: [
-                    for (final task in visible) ...[
-                      TaskCard(task: task),
-                      const SizedBox(height: 8),
-                    ],
-                  ],
-                );
-              },
-            ),
-            if (todayTasks
-                    .where((task) => task.status != kStatusCompleted)
-                    .length >
-                4)
-              Align(
-                alignment: Alignment.center,
-                child: TextButton.icon(
-                  onPressed: () => context.go(AppRouter.tasks),
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('Ver todas las tareas'),
-                ),
+            children: [
+              _DashboardHeader(greeting: greeting, date: now),
+              const SizedBox(height: AppSpace.lg),
+              _TodayHero(
+                completed: completedToday,
+                total: todayTasks.length,
+                progress: progress,
+                openTasks: openTasks,
+                onAgenda: () => context.go(AppRouter.agenda),
               ),
-            const SizedBox(height: 8),
-            _FocusTip(onTap: () => context.go(AppRouter.pomodoro)),
-          ],
+              const SizedBox(height: AppSpace.md),
+              _QuickActions(
+                onTask: () => goToTaskEdit(context),
+                onFocus: () => context.go(AppRouter.pomodoro),
+                onAgenda: () => context.go(AppRouter.agenda),
+              ),
+              const SizedBox(height: AppSpace.xl),
+              SectionHeader(
+                'Tareas de hoy',
+                icon: Icons.today_rounded,
+                trailing: Text('${todayTasks.length}'),
+              ),
+              const SizedBox(height: 10),
+              tasksAsync.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (_, _) => EmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'No se pudieron cargar las tareas',
+                  subtitle: 'Comprueba la conexión e inténtalo de nuevo.',
+                  compact: true,
+                  action: FilledButton.tonalIcon(
+                    onPressed: () => ref.invalidate(tasksForDayProvider(today)),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar'),
+                  ),
+                ),
+                data: (tasks) {
+                  final visible = tasks
+                      .where((task) => task.status != kStatusCompleted)
+                      .take(4)
+                      .toList();
+                  if (visible.isEmpty) {
+                    return EmptyState(
+                      icon: Icons.check_circle_outline_rounded,
+                      title: 'Todo despejado',
+                      subtitle: 'No tienes tareas pendientes para hoy.',
+                      compact: true,
+                      action: TextButton.icon(
+                        onPressed: () => goToTaskEdit(context),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Crear tarea'),
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final task in visible) ...[
+                        TaskCard(task: task),
+                        const SizedBox(height: 8),
+                      ],
+                    ],
+                  );
+                },
+              ),
+              if (todayTasks
+                      .where((task) => task.status != kStatusCompleted)
+                      .length >
+                  4)
+                Align(
+                  alignment: Alignment.center,
+                  child: TextButton.icon(
+                    onPressed: () => context.go(AppRouter.tasks),
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    label: const Text('Ver todas las tareas'),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              _FocusTip(onTap: () => context.go(AppRouter.pomodoro)),
+            ],
+          ),
         ),
       ),
     );
@@ -127,19 +156,14 @@ class _DashboardHeader extends StatelessWidget {
       children: [
         Text(
           greeting,
-          style: theme.textTheme.labelLarge?.copyWith(
+          style: theme.textTheme.labelMedium?.copyWith(
             color: theme.colorScheme.primary,
-            letterSpacing: .2,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          'Tu día, a tu ritmo',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.8,
-          ),
-        ),
+        Text('Tu día, a tu ritmo', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
           formatFullDate(date),
@@ -172,8 +196,9 @@ class _TodayHero extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Card(
       color: scheme.primary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Row(
           children: [
             Expanded(
@@ -181,22 +206,22 @@ class _TodayHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Progreso de hoy',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    'HOY EN FLOWPILOT',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: scheme.onPrimary,
                       fontWeight: FontWeight.w800,
+                      letterSpacing: 1.3,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.sm),
                   Text(
                     total == 0
                         ? 'Empieza con una tarea pequeña'
                         : '$completed de $total tareas completadas',
-                    style: TextStyle(
-                      color: scheme.onPrimary.withValues(alpha: .78),
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(color: scheme.onPrimary, height: 1.25),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.lg),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
                     child: LinearProgressIndicator(
@@ -206,18 +231,28 @@ class _TodayHero extends StatelessWidget {
                       valueColor: AlwaysStoppedAnimation(scheme.onPrimary),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.sm),
                   Text(
                     '$openTasks tareas abiertas en total',
                     style: TextStyle(
-                      color: scheme.onPrimary.withValues(alpha: .78),
+                      color: scheme.onPrimary.withValues(alpha: .9),
                       fontSize: 12,
                     ),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  TextButton.icon(
+                    onPressed: onAgenda,
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.onPrimary,
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: const Text('Ver mi agenda'),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpace.sm),
             _ProgressBadge(progress: progress, color: scheme.onPrimary),
           ],
         ),
@@ -243,11 +278,13 @@ class _ProgressBadge extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            CircularProgressIndicator(
-              value: progress,
-              strokeWidth: 7,
-              backgroundColor: color.withValues(alpha: .18),
-              valueColor: AlwaysStoppedAnimation(color),
+            SizedBox.expand(
+              child: CircularProgressIndicator(
+                value: progress,
+                strokeWidth: 7,
+                backgroundColor: color.withValues(alpha: .24),
+                valueColor: AlwaysStoppedAnimation(color),
+              ),
             ),
             Text(
               '${(progress * 100).round()}%',
@@ -275,28 +312,30 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = (constraints.maxWidth - 16) / 3;
         return Row(
           children: [
-            _QuickAction(
-              width: width,
-              icon: Icons.add_task_rounded,
-              label: 'Tarea',
-              onTap: onTask,
+            Expanded(
+              child: _QuickAction(
+                icon: Icons.add_task_rounded,
+                label: 'Nueva tarea',
+                onTap: onTask,
+              ),
             ),
             const SizedBox(width: 8),
-            _QuickAction(
-              width: width,
-              icon: Icons.play_circle_outline_rounded,
-              label: 'Enfocarme',
-              onTap: onFocus,
+            Expanded(
+              child: _QuickAction(
+                icon: Icons.play_circle_outline_rounded,
+                label: 'Foco',
+                onTap: onFocus,
+              ),
             ),
             const SizedBox(width: 8),
-            _QuickAction(
-              width: width,
-              icon: Icons.calendar_today_rounded,
-              label: 'Agenda',
-              onTap: onAgenda,
+            Expanded(
+              child: _QuickAction(
+                icon: Icons.calendar_today_rounded,
+                label: 'Agenda',
+                onTap: onAgenda,
+              ),
             ),
           ],
         );
@@ -307,13 +346,11 @@ class _QuickActions extends StatelessWidget {
 
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
-    required this.width,
     required this.icon,
     required this.label,
     required this.onTap,
   });
 
-  final double width;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -321,27 +358,24 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: width,
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-            child: Column(
-              children: [
-                Icon(icon, color: scheme.primary, size: 22),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-              ],
-            ),
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+          child: Column(
+            children: [
+              Icon(icon, color: scheme.primary, size: 22),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ],
           ),
         ),
       ),

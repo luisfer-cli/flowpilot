@@ -19,6 +19,8 @@ class Goals extends Table {
   DateTimeColumn get deadline => dateTime().nullable()();
   RealColumn get progress => real().withDefault(const Constant(0))();
   IntColumn get targetMinutes => integer().nullable()();
+  TextColumn get categoryId => text().nullable()();
+  TextColumn get period => text().withDefault(const Constant('monthly'))();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();

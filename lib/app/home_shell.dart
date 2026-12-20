@@ -94,16 +94,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   ),
                   leading: Padding(
                     padding: const EdgeInsets.only(top: 16, bottom: 28),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        Icons.auto_awesome_motion_outlined,
-                        color: Theme.of(context).colorScheme.onPrimary,
+                    child: Tooltip(
+                      message: 'FlowPilot',
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          Icons.auto_awesome_motion_outlined,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -169,29 +172,51 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var index = 4; index < destinations.length; index++)
-                ListTile(
-                  leading: Icon(destinations[index].icon),
-                  title: Text(destinations[index].label),
-                  selected: navigationShell.currentIndex == index,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * .7,
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+                  child: Text(
+                    Localizations.localeOf(context).languageCode == 'en'
+                        ? 'Explore FlowPilot'
+                        : 'Explora FlowPilot',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    navigationShell.goBranch(
-                      index,
-                      initialLocation: index == navigationShell.currentIndex,
-                    );
-                  },
                 ),
-            ],
+                for (var index = 4; index < destinations.length; index++)
+                  ListTile(
+                    leading: Icon(
+                      navigationShell.currentIndex == index
+                          ? destinations[index].selected
+                          : destinations[index].icon,
+                    ),
+                    title: Text(destinations[index].label),
+                    selected: navigationShell.currentIndex == index,
+                    selectedTileColor: Theme.of(context)
+                        .colorScheme
+                        .primaryContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      navigationShell.goBranch(
+                        index,
+                        initialLocation: index == navigationShell.currentIndex,
+                      );
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       ),

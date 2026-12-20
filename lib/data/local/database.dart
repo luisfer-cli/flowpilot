@@ -49,7 +49,7 @@ class FlowPilotDatabase extends _$FlowPilotDatabase {
   FlowPilotDatabase.overridden() : super(_openOverride());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -102,6 +102,10 @@ class FlowPilotDatabase extends _$FlowPilotDatabase {
       }
       if (from < 7) {
         await m.createTable(categoryTimeGoals);
+      }
+      if (from < 8) {
+        await m.addColumn(goals, goals.categoryId);
+        await m.addColumn(goals, goals.period);
       }
     },
   );

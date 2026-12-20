@@ -434,6 +434,27 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _periodMeta = const VerificationMeta('period');
+  @override
+  late final GeneratedColumn<String> period = GeneratedColumn<String>(
+    'period',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('monthly'),
+  );
   static const VerificationMeta _notesMeta = const VerificationMeta('notes');
   @override
   late final GeneratedColumn<String> notes = GeneratedColumn<String>(
@@ -476,6 +497,8 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     deadline,
     progress,
     targetMinutes,
+    categoryId,
+    period,
     notes,
     createdAt,
     updatedAt,
@@ -538,6 +561,18 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
         ),
       );
     }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('period')) {
+      context.handle(
+        _periodMeta,
+        period.isAcceptableOrUnknown(data['period']!, _periodMeta),
+      );
+    }
     if (data.containsKey('notes')) {
       context.handle(
         _notesMeta,
@@ -593,6 +628,14 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
         DriftSqlType.int,
         data['${effectivePrefix}target_minutes'],
       ),
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      period: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}period'],
+      )!,
       notes: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
@@ -622,6 +665,8 @@ class Goal extends DataClass implements Insertable<Goal> {
   final DateTime? deadline;
   final double progress;
   final int? targetMinutes;
+  final String? categoryId;
+  final String period;
   final String? notes;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -633,6 +678,8 @@ class Goal extends DataClass implements Insertable<Goal> {
     this.deadline,
     required this.progress,
     this.targetMinutes,
+    this.categoryId,
+    required this.period,
     this.notes,
     required this.createdAt,
     required this.updatedAt,
@@ -653,6 +700,10 @@ class Goal extends DataClass implements Insertable<Goal> {
     if (!nullToAbsent || targetMinutes != null) {
       map['target_minutes'] = Variable<int>(targetMinutes);
     }
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    map['period'] = Variable<String>(period);
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
@@ -676,6 +727,10 @@ class Goal extends DataClass implements Insertable<Goal> {
       targetMinutes: targetMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(targetMinutes),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      period: Value(period),
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
@@ -697,6 +752,8 @@ class Goal extends DataClass implements Insertable<Goal> {
       deadline: serializer.fromJson<DateTime?>(json['deadline']),
       progress: serializer.fromJson<double>(json['progress']),
       targetMinutes: serializer.fromJson<int?>(json['targetMinutes']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      period: serializer.fromJson<String>(json['period']),
       notes: serializer.fromJson<String?>(json['notes']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -713,6 +770,8 @@ class Goal extends DataClass implements Insertable<Goal> {
       'deadline': serializer.toJson<DateTime?>(deadline),
       'progress': serializer.toJson<double>(progress),
       'targetMinutes': serializer.toJson<int?>(targetMinutes),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'period': serializer.toJson<String>(period),
       'notes': serializer.toJson<String?>(notes),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -727,6 +786,8 @@ class Goal extends DataClass implements Insertable<Goal> {
     Value<DateTime?> deadline = const Value.absent(),
     double? progress,
     Value<int?> targetMinutes = const Value.absent(),
+    Value<String?> categoryId = const Value.absent(),
+    String? period,
     Value<String?> notes = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -740,6 +801,8 @@ class Goal extends DataClass implements Insertable<Goal> {
     targetMinutes: targetMinutes.present
         ? targetMinutes.value
         : this.targetMinutes,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    period: period ?? this.period,
     notes: notes.present ? notes.value : this.notes,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -755,6 +818,10 @@ class Goal extends DataClass implements Insertable<Goal> {
       targetMinutes: data.targetMinutes.present
           ? data.targetMinutes.value
           : this.targetMinutes,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      period: data.period.present ? data.period.value : this.period,
       notes: data.notes.present ? data.notes.value : this.notes,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -771,6 +838,8 @@ class Goal extends DataClass implements Insertable<Goal> {
           ..write('deadline: $deadline, ')
           ..write('progress: $progress, ')
           ..write('targetMinutes: $targetMinutes, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('period: $period, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -787,6 +856,8 @@ class Goal extends DataClass implements Insertable<Goal> {
     deadline,
     progress,
     targetMinutes,
+    categoryId,
+    period,
     notes,
     createdAt,
     updatedAt,
@@ -802,6 +873,8 @@ class Goal extends DataClass implements Insertable<Goal> {
           other.deadline == this.deadline &&
           other.progress == this.progress &&
           other.targetMinutes == this.targetMinutes &&
+          other.categoryId == this.categoryId &&
+          other.period == this.period &&
           other.notes == this.notes &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -815,6 +888,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
   final Value<DateTime?> deadline;
   final Value<double> progress;
   final Value<int?> targetMinutes;
+  final Value<String?> categoryId;
+  final Value<String> period;
   final Value<String?> notes;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -827,6 +902,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     this.deadline = const Value.absent(),
     this.progress = const Value.absent(),
     this.targetMinutes = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.period = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -840,6 +917,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     this.deadline = const Value.absent(),
     this.progress = const Value.absent(),
     this.targetMinutes = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.period = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -854,6 +933,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     Expression<DateTime>? deadline,
     Expression<double>? progress,
     Expression<int>? targetMinutes,
+    Expression<String>? categoryId,
+    Expression<String>? period,
     Expression<String>? notes,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -867,6 +948,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
       if (deadline != null) 'deadline': deadline,
       if (progress != null) 'progress': progress,
       if (targetMinutes != null) 'target_minutes': targetMinutes,
+      if (categoryId != null) 'category_id': categoryId,
+      if (period != null) 'period': period,
       if (notes != null) 'notes': notes,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -882,6 +965,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     Value<DateTime?>? deadline,
     Value<double>? progress,
     Value<int?>? targetMinutes,
+    Value<String?>? categoryId,
+    Value<String>? period,
     Value<String?>? notes,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -895,6 +980,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
       deadline: deadline ?? this.deadline,
       progress: progress ?? this.progress,
       targetMinutes: targetMinutes ?? this.targetMinutes,
+      categoryId: categoryId ?? this.categoryId,
+      period: period ?? this.period,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -926,6 +1013,12 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     if (targetMinutes.present) {
       map['target_minutes'] = Variable<int>(targetMinutes.value);
     }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (period.present) {
+      map['period'] = Variable<String>(period.value);
+    }
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
@@ -951,6 +1044,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
           ..write('deadline: $deadline, ')
           ..write('progress: $progress, ')
           ..write('targetMinutes: $targetMinutes, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('period: $period, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -14005,6 +14100,8 @@ typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
   Value<DateTime?> deadline,
   Value<double> progress,
   Value<int?> targetMinutes,
+  Value<String?> categoryId,
+  Value<String> period,
   Value<String?> notes,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -14018,6 +14115,8 @@ typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
   Value<DateTime?> deadline,
   Value<double> progress,
   Value<int?> targetMinutes,
+  Value<String?> categoryId,
+  Value<String> period,
   Value<String?> notes,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -14065,6 +14164,16 @@ class $$GoalsTableFilterComposer
 
   ColumnFilters<int> get targetMinutes => $composableBuilder(
     column: $table.targetMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get period => $composableBuilder(
+    column: $table.period,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14128,6 +14237,16 @@ class $$GoalsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get period => $composableBuilder(
+    column: $table.period,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get notes => $composableBuilder(
     column: $table.notes,
     builder: (column) => ColumnOrderings(column),
@@ -14176,6 +14295,14 @@ class $$GoalsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get period =>
+      $composableBuilder(column: $table.period, builder: (column) => column);
+
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
 
@@ -14221,6 +14348,8 @@ class $$GoalsTableTableManager
                 Value<DateTime?> deadline = const Value.absent(),
                 Value<double> progress = const Value.absent(),
                 Value<int?> targetMinutes = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String> period = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -14233,6 +14362,8 @@ class $$GoalsTableTableManager
                 deadline: deadline,
                 progress: progress,
                 targetMinutes: targetMinutes,
+                categoryId: categoryId,
+                period: period,
                 notes: notes,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -14247,6 +14378,8 @@ class $$GoalsTableTableManager
                 Value<DateTime?> deadline = const Value.absent(),
                 Value<double> progress = const Value.absent(),
                 Value<int?> targetMinutes = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String> period = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -14259,6 +14392,8 @@ class $$GoalsTableTableManager
                 deadline: deadline,
                 progress: progress,
                 targetMinutes: targetMinutes,
+                categoryId: categoryId,
+                period: period,
                 notes: notes,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

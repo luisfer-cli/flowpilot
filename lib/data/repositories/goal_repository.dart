@@ -64,6 +64,11 @@ class GoalRepository {
 
   /// Progress (0..1) computed from the goal's direct tasks, including subtasks.
   Future<double> progressOf(Goal goal) async {
+    if (goal.categoryId != null && goal.targetMinutes != null) {
+      final invested = await investedMinutes(goal);
+      if (goal.targetMinutes! <= 0) return 0;
+      return invested / goal.targetMinutes!;
+    }
     final tasks = await (_db.select(
       _db.tasks,
     )..where((t) => t.goalId.equals(goal.id) & t.parentId.isNull())).get();
@@ -86,6 +91,24 @@ class GoalRepository {
   }
 
   Future<int> investedMinutes(Goal goal) async {
+    if (goal.categoryId != null) {
+      final (start, end) = _periodRange(goal.period);
+      final row = await _db
+          .customSelect(
+            'SELECT COALESCE(SUM(duration_minutes), 0) AS total '
+            'FROM time_entries '
+            'WHERE category_id = ? AND start >= ? AND start < ? '
+            'AND end IS NOT NULL',
+            variables: [
+              Variable(goal.categoryId!),
+              Variable(start),
+              Variable(end),
+            ],
+            readsFrom: {_db.timeEntries},
+          )
+          .getSingle();
+      return row.read<int>('total');
+    }
     final tasks = await (_db.select(
       _db.tasks,
     )..where((t) => t.goalId.equals(goal.id))).get();
@@ -100,5 +123,33 @@ class GoalRepository {
         )
         .getSingle();
     return entries.read<int>('s');
+  }
+
+  (DateTime, DateTime) _periodRange(String period, {DateTime? now}) {
+    final date = now ?? DateTime.now();
+    switch (period) {
+      case 'daily':
+        final start = DateTime(date.year, date.month, date.day);
+        return (start, start.add(const Duration(days: 1)));
+      case 'weekly':
+        final start = DateTime(
+          date.year,
+          date.month,
+          date.day,
+        ).subtract(Duration(days: date.weekday - 1));
+        return (start, start.add(const Duration(days: 7)));
+      case 'quarterly':
+        final firstMonth = ((date.month - 1) ~/ 3) * 3 + 1;
+        final start = DateTime(date.year, firstMonth);
+        return (start, DateTime(date.year, firstMonth + 3));
+      case 'yearly':
+        return (DateTime(date.year), DateTime(date.year + 1));
+      case 'monthly':
+      default:
+        return (
+          DateTime(date.year, date.month),
+          DateTime(date.year, date.month + 1),
+        );
+    }
   }
 }

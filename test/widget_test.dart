@@ -213,6 +213,44 @@ void main() {
     await db.close();
   });
 
+  testWidgets('Long task titles keep actions accessible on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 'long-title',
+            title: 'Preparar la presentación del proyecto para la reunión del equipo',
+            dueDate: Value(DateTime.now()),
+            priority: const Value(3),
+          ),
+        );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const FlowPilotApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Tareas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Iniciar foco'), findsOneWidget);
+    expect(find.byTooltip('Más acciones'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
   testWidgets('focus and routines fit a narrow phone', (tester) async {
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1;

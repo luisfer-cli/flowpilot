@@ -554,26 +554,27 @@ class _ActivityHeatmap extends StatelessWidget {
     final totalDays = end.difference(start).inDays + 1;
     final weeks = (totalDays / 7).ceil();
     final maxValue = activity.values.fold<int>(0, math.max);
-    final cellSize = 15.0;
-    final gap = 3.0;
+    const gap = 3.0;
 
     return Semantics(
       label: 'Mapa de consistencia de ${activity.length} días',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Scrollbar(
-            notificationPredicate: (notification) =>
-                notification.metrics.axis == Axis.horizontal,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Fit every week in the card instead of letting a fixed 15px
+              // cell size make the year extend past the available viewport.
+              final cellSize = math.min(
+                15.0,
+                ((constraints.maxWidth - gap * (weeks - 1)) / weeks - gap)
+                    .clamp(4.0, 15.0),
+              );
+              return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var week = 0; week < weeks; week++)
-                    SizedBox(
-                      width: cellSize + gap,
+                    Expanded(
                       child: Column(
                         children: [
                           SizedBox(
@@ -594,33 +595,40 @@ class _ActivityHeatmap extends StatelessWidget {
                                 : null,
                           ),
                           for (var weekday = 0; weekday < 7; weekday++)
-                            Builder(
-                              builder: (context) {
-                                final date = start.add(
-                                  Duration(days: week * 7 + weekday),
-                                );
-                                return Padding(
-                                  padding: EdgeInsets.only(bottom: gap),
-                                  child: _HeatCell(
-                                    date: date,
-                                    value: activity[date] ?? 0,
-                                    minutes: snapshot.dailyMinutes[date] ?? 0,
-                                    taskCount:
-                                        snapshot.dailyTaskCompletions[date] ??
-                                        0,
-                                    maxValue: maxValue,
-                                    size: cellSize,
-                                    color: colors.primary,
+                            Padding(
+                              padding: EdgeInsets.only(bottom: gap),
+                              child: Center(
+                                child: _HeatCell(
+                                  date: start.add(
+                                    Duration(days: week * 7 + weekday),
                                   ),
-                                );
-                              },
+                                  value:
+                                      activity[start.add(
+                                        Duration(days: week * 7 + weekday),
+                                      )] ??
+                                      0,
+                                  minutes:
+                                      snapshot.dailyMinutes[start.add(
+                                        Duration(days: week * 7 + weekday),
+                                      )] ??
+                                      0,
+                                  taskCount:
+                                      snapshot.dailyTaskCompletions[start.add(
+                                        Duration(days: week * 7 + weekday),
+                                      )] ??
+                                      0,
+                                  maxValue: maxValue,
+                                  size: cellSize,
+                                  color: colors.primary,
+                                ),
+                              ),
                             ),
                         ],
                       ),
                     ),
                 ],
-              ),
-            ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           Row(

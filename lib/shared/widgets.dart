@@ -55,12 +55,14 @@ class EmptyState extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.action,
+    this.compact = false,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
   final Widget? action;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -71,13 +73,13 @@ class EmptyState extends StatelessWidget {
       label: [title, if (subtitle != null) subtitle].join('. '),
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
+          padding: EdgeInsets.all(compact ? AppSpace.md : AppSpace.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 80,
-                height: 80,
+                width: compact ? 56 : 80,
+                height: compact ? 56 : 80,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primaryContainer,
                   shape: BoxShape.circle,
@@ -87,11 +89,11 @@ class EmptyState extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  size: 36,
+                  size: compact ? 26 : 36,
                   color: theme.colorScheme.onPrimaryContainer,
                 ),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: compact ? AppSpace.sm : 20),
               Text(
                 title,
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -112,7 +114,10 @@ class EmptyState extends StatelessWidget {
                   ),
                 ),
               ],
-              if (action != null) ...[const SizedBox(height: 16), action!],
+              if (action != null) ...[
+                const SizedBox(height: AppSpace.md),
+                action!,
+              ],
             ],
           ),
         ),
@@ -130,20 +135,21 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 8),
+          Icon(icon, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: AppSpace.xs),
         ],
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+        Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
+        if (trailing != null)
+          DefaultTextStyle(
+            style: theme.textTheme.labelMedium!.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            child: trailing!,
           ),
-        ),
-        ?trailing,
       ],
     );
   }
@@ -166,13 +172,13 @@ class StatTile extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: theme.colorScheme.primaryContainer,
@@ -180,19 +186,19 @@ class StatTile extends StatelessWidget {
               ),
               child: Icon(
                 icon,
-                size: 19,
+                size: 20,
                 color: theme.colorScheme.onPrimaryContainer,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             Text(
               value,
-              style: theme.textTheme.titleLarge?.copyWith(
+              style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xxs),
             Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -224,9 +230,7 @@ class TimeBadge extends StatelessWidget {
       label: formatMinutes(minutes),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: .7,
-          ),
+          color: theme.colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(99),
         ),
         child: Padding(
@@ -239,7 +243,8 @@ class TimeBadge extends StatelessWidget {
               Text(
                 formatMinutes(minutes),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],

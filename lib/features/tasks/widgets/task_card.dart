@@ -36,64 +36,108 @@ class TaskCard extends ConsumerWidget {
         onTap: () => goToTaskEdit(context, id: task.id),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            dense ? 10 : 14,
-            dense ? 10 : 13,
-            10,
-            dense ? 10 : 13,
+            dense ? 10 : AppSpace.md,
+            dense ? 10 : AppSpace.md,
+            dense ? 10 : AppSpace.sm,
+            dense ? 10 : AppSpace.sm,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _CompleteBox(task: task, done: done),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.xs),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Text(
+                      task.title,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        decoration: done ? TextDecoration.lineThrough : null,
+                        color: done ? theme.colorScheme.onSurfaceVariant : null,
+                      ),
+                    ),
+                    if (task.description != null &&
+                        task.description!.isNotEmpty &&
+                        !dense) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        task.description!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.xs),
+                    Wrap(
+                      spacing: AppSpace.xs,
+                      runSpacing: AppSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: Text(
-                            task.title,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              decoration: done
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                              color: done
-                                  ? theme.colorScheme.onSurfaceVariant
-                                  : null,
+                        if (category != null)
+                          _LabelChip(
+                            text: category.name,
+                            color: Color(category.color),
+                          ),
+                        if (task.priority > 0)
+                          _LabelChip(
+                            text: kPriorityLabels[task.priority] ?? 'Prioridad',
+                            color: kPriorityColors[task.priority]!,
+                            icon: Icons.flag_outlined,
+                          ),
+                        if (task.dueDate != null) _DueChip(task: task),
+                        if (task.estimatedMinutes != null)
+                          TimeBadge(
+                            minutes: task.estimatedMinutes!,
+                            icon: Icons.schedule,
+                          ),
+                        if (task.actualMinutes > 0)
+                          TimeBadge(
+                            minutes: task.actualMinutes,
+                            icon: Icons.timelapse,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.xxs),
+                    Row(
+                      children: [
+                        if (!done)
+                          Expanded(
+                            child: TextButton.icon(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                              ),
+                              onPressed: () async {
+                                final mode = await ref
+                                    .read(preferredFocusModeProvider.notifier)
+                                    .resolve();
+                                final controller = ref.read(
+                                  pomodoroControllerProvider.notifier,
+                                );
+                                controller.setMode(mode);
+                                controller.setTask(task.id);
+                                controller.setCategory(task.categoryId);
+                                controller.start();
+                                if (context.mounted) context.go('/pomodoro');
+                              },
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 18,
+                              ),
+                              label: const Text(
+                                'Iniciar foco',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
-                        ),
-                        if (!done)
-                          IconButton(
-                            tooltip: 'Iniciar con ${task.title}',
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.play_circle_outline),
-                            onPressed: () async {
-                              final mode = await ref
-                                  .read(preferredFocusModeProvider.notifier)
-                                  .resolve();
-                              final controller = ref.read(
-                                pomodoroControllerProvider.notifier,
-                              );
-                              controller.setMode(mode);
-                              controller.setTask(task.id);
-                              controller.setCategory(task.categoryId);
-                              controller.start();
-                              if (context.mounted) context.go('/pomodoro');
-                            },
-                          ),
-                        if (task.priority > 0) ...[
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.flag,
-                            size: 16,
-                            color: kPriorityColors[task.priority],
-                          ),
-                        ],
+                        if (done) const Spacer(),
                         PopupMenuButton<String>(
                           tooltip: 'Más acciones',
                           icon: const Icon(Icons.more_horiz),
@@ -126,43 +170,6 @@ class TaskCard extends ConsumerWidget {
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                    if (task.description != null &&
-                        task.description!.isNotEmpty &&
-                        !dense) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        task.description!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (category != null)
-                          _LabelChip(
-                            text: category.name,
-                            color: Color(category.color),
-                          ),
-                        if (task.dueDate != null) _DueChip(task: task),
-                        if (task.estimatedMinutes != null)
-                          TimeBadge(
-                            minutes: task.estimatedMinutes!,
-                            icon: Icons.schedule,
-                          ),
-                        if (task.actualMinutes > 0)
-                          TimeBadge(
-                            minutes: task.actualMinutes,
-                            icon: Icons.timelapse,
-                          ),
                       ],
                     ),
                   ],
@@ -230,30 +237,39 @@ class _CompleteBox extends ConsumerWidget {
 }
 
 class _LabelChip extends StatelessWidget {
-  const _LabelChip({required this.text, required this.color});
+  const _LabelChip({
+    required this.text,
+    required this.color,
+    this.icon = Icons.folder_outlined,
+  });
 
   final String text;
   final Color color;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: scheme.surfaceContainer,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.folder, size: 12, color: color),
+          Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              color: color,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -272,13 +288,12 @@ class _DueChip extends StatelessWidget {
     final due = task.dueDate!;
     final now = DateTime.now();
     final overdue = due.isBefore(now) && task.status != kStatusCompleted;
-    final color = overdue
-        ? const Color(0xFFE05555)
-        : Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final color = overdue ? scheme.error : scheme.primary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: overdue ? scheme.errorContainer : scheme.surfaceContainer,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -287,15 +302,18 @@ class _DueChip extends StatelessWidget {
           Icon(
             overdue ? Icons.error_outline : Icons.event,
             size: 12,
-            color: color,
+            color: overdue ? scheme.onErrorContainer : color,
           ),
           const SizedBox(width: 4),
-          Text(
-            overdue ? 'Vencida · ${formatDate(due)}' : formatDate(due),
-            style: TextStyle(
-              fontSize: 11,
-              color: color,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              overdue ? 'Vencida · ${formatDate(due)}' : formatDate(due),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: overdue ? scheme.onErrorContainer : scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

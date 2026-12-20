@@ -1,40 +1,50 @@
 # FlowPilot
 
-FlowPilot is a personal productivity planner for organizing tasks, schedules,
-routines, focus sessions, time tracking, and reports in one Flutter app.
+FlowPilot is a local-first productivity planner built with Flutter. It brings
+task management, calendar planning, routines, focus timers, time tracking, and
+progress reports together in one app.
 
-## Highlights
+## Features
 
-- Task workflow with pending, in-progress, and completed states.
-- Daily, weekly, and monthly calendar views with time blocks.
-- Global categories shared by tasks, routines, schedules, time tracking, and
-  reports.
-- Repeatable routines with daily completion tracking.
-- Weekly schedules for courses, shifts, and recurring activities.
-- Pomodoro timer and manual time tracking.
-- Reports for time, focus, Pomodoro sessions, routines, schedules, and
-  categories.
-- Spanish and English interface options, configurable theme, date/time format,
-  and week start day.
-- Light, dark, and system theme modes.
+- **Tasks:** organize an inbox, today's work, upcoming tasks, and the full task
+  list. Add priorities, categories, deadlines, estimates, checklists, recurring
+  tasks, and subtasks.
+- **Calendar and schedules:** plan events and time blocks in day, week, and
+  month views; manage recurring schedules and reminders.
+- **Focus and time tracking:** use Pomodoro, Flowmodoro, Deep Work, or free
+  focus sessions, then review manually or automatically tracked time.
+- **Goals and routines:** set daily, weekly, monthly, quarterly, or annual
+  category-based time goals. Build repeatable routines and track completion.
+- **Reports:** review time by category, daily activity, consistency heatmaps,
+  routine completion, and planned versus recorded time.
+- **Planning tools:** use the inbox, weekly review, energy and wellbeing tools,
+  and built-in automations to support day-to-day planning.
+- **Optional AI assistance:** configure an OpenRouter API key in settings for
+  AI-powered task capture, estimation, and recommendations.
+- **Personalization:** Spanish and English, light/dark/system themes, accent
+  colors, compact mode, date and time formats, and configurable week start.
 
-## Android Downloads
+## Data and privacy
 
-Every push to the primary branch that changes application code creates an APK
-release automatically. Download the latest build from the
-[Releases page](https://github.com/luisfer-cli/flowpilot/releases).
+FlowPilot stores app data locally in a SQLite database managed with Drift. It
+does not require an account or cloud sync. AI features are optional and send
+requests through OpenRouter when configured.
 
-Documentation, license, and GitHub configuration changes do not create an APK
+## Android downloads
+
+Download the latest Android APK from the
+[GitHub Releases page](https://github.com/luisfer-cli/flowpilot/releases).
+Pushes to `main` or `master` that include application changes build and publish
+a release automatically. Documentation-only changes do not trigger an APK
 release.
 
 ## Development
 
 ### Requirements
 
-- Flutter stable
-- Dart SDK bundled with Flutter
+- Flutter stable and its bundled Dart SDK
 - Android SDK for Android builds
-- JDK 17
+- JDK 17 for Android builds
 
 ### Run locally
 
@@ -50,39 +60,32 @@ flutter analyze
 flutter test
 ```
 
-### Build an APK
+### Build an Android APK
 
 ```bash
 flutter build apk --release
 ```
 
-The output is written to:
+The APK is written to:
 
 ```text
 build/app/outputs/flutter-apk/app-release.apk
 ```
 
-## Project Structure
+Configure production signing before distributing through an app store.
+
+## Project structure
 
 ```text
 lib/
-  app/          Application shell, routing, theme, and providers
+  app/          App shell, routing, theme, and providers
+  core/         Shared utilities and services
   data/         Drift database and repositories
-  features/     Product modules
+  features/     Tasks, calendar, goals, focus, reports, and other modules
+  l10n/         Spanish and English localization
   shared/       Reusable UI components
-  l10n/         Spanish and English translations
-test/           Automated tests
+test/           Unit and widget tests
 ```
-
-## Releases
-
-The GitHub Actions workflow at
-`.github/workflows/android-release.yml` builds and publishes an APK when code
-is pushed to `main` or `master`. Each build receives its own GitHub Release.
-
-The current Android release configuration uses the signing setup defined in
-`android/app/build.gradle.kts`. Configure production signing before publishing
-to an app store.
 
 ## License
 
