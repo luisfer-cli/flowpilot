@@ -36,4 +36,46 @@ void main() {
     expect(report.completedRoutineCount, 1);
     expect(report.completedRoutineMinutes, 60);
   });
+
+  test('report tracks daily minutes and completed tasks', () async {
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final today = DateTime.now();
+    final day = DateTime(today.year, today.month, today.day);
+    final taskId = 'daily-task';
+
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: taskId,
+            title: 'Tarea terminada',
+            status: const Value('Completada'),
+            completedAt: Value(day.add(const Duration(hours: 10))),
+          ),
+        );
+    await db
+        .into(db.timeEntries)
+        .insert(
+          TimeEntriesCompanion.insert(
+            id: 'daily-entry',
+            start: day.add(const Duration(hours: 9)),
+            end: Value(day.add(const Duration(hours: 10))),
+            durationMinutes: const Value(60),
+            taskId: Value(taskId),
+          ),
+        );
+
+    final report = await ReportsRepository(db).load(
+      ReportFilter(
+        start: day,
+        end: day
+            .add(const Duration(days: 1))
+            .subtract(const Duration(seconds: 1)),
+      ),
+    );
+
+    expect(report.dailyMinutes[day], 60);
+    expect(report.dailyTaskCompletions[day], 1);
+  });
 }

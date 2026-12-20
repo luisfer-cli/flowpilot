@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
+
+import 'dart:typed_data';
 
 import '../../app/providers.dart';
 import '../../core/utils/time_utils.dart';
@@ -106,6 +109,17 @@ class _StatsViewState extends ConsumerState<StatsView> {
               icon: const Icon(Icons.category_outlined),
               onPressed: () => showCategoryManager(context, ref),
             ),
+            IconButton(
+              tooltip: 'Exportar reporte CSV',
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: () => _exportReport(
+                ReportFilter(
+                  start: bounds.start,
+                  end: bounds.end,
+                  categoryId: selectedCategoryId,
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -164,6 +178,41 @@ class _StatsViewState extends ConsumerState<StatsView> {
       _customStart = picked.start;
       _customEnd = picked.end;
     });
+  }
+
+  Future<void> _exportReport(ReportFilter filter) async {
+    try {
+      final snapshot = await ref.read(reportsRepositoryProvider).load(filter);
+      final buffer = StringBuffer(
+        'tipo,fecha,valor\n'
+        'resumen,tiempo_registrado,${snapshot.totalMinutes}\n'
+        'resumen,tiempo_foco,${snapshot.focusMinutes}\n'
+        'resumen,tareas_completadas,${snapshot.completedTasks}\n'
+        'resumen,tareas_pendientes,${snapshot.pendingTasks}\n',
+      );
+      for (final entry in snapshot.dailyMinutes.entries) {
+        buffer.writeln(
+          'tiempo_diario,${entry.key.toIso8601String()},${entry.value}',
+        );
+      }
+      for (final entry in snapshot.dailyTaskCompletions.entries) {
+        buffer.writeln(
+          'tareas_diarias,${entry.key.toIso8601String()},${entry.value}',
+        );
+      }
+      final file = XFile.fromData(
+        Uint8List.fromList(buffer.toString().codeUnits),
+        mimeType: 'text/csv',
+        name:
+            'flowpilot-reporte-${DateTime.now().toIso8601String().substring(0, 10)}.csv',
+      );
+      await SharePlus.instance.share(ShareParams(files: [file]));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo exportar el reporte: $error')),
+      );
+    }
   }
 }
 
