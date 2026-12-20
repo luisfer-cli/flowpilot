@@ -236,7 +236,9 @@ void main() {
     if (pomodoroError != null) debugPrint('$pomodoroError');
     expect(pomodoroError, isNull);
 
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Rutinas'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rutinas').last);
     await tester.pumpAndSettle();
     final routinesError = tester.takeException();
     if (routinesError != null) debugPrint('$routinesError');

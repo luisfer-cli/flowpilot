@@ -42,6 +42,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final l10n = AppLocalizations.of(context);
     final destinations = [
       (
+        icon: Icons.space_dashboard_outlined,
+        selected: Icons.space_dashboard,
+        label: Localizations.localeOf(context).languageCode == 'en'
+            ? 'Home'
+            : 'Inicio',
+      ),
+      (
         icon: Icons.calendar_today_outlined,
         selected: Icons.calendar_today,
         label: l10n.agenda,
@@ -192,7 +199,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   Widget _buildFab(BuildContext context) {
     final index = navigationShell.currentIndex;
-    if (index == 1) {
+    if (index == 2) {
       return FloatingActionButton.extended(
         onPressed: () => goToTaskEdit(context),
         icon: const Icon(Icons.add),

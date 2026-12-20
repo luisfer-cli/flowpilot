@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/dashboard/dashboard_screen.dart';
 import '../features/habits/habits_module_screen.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/pomodoro/pomodoro_screen.dart';
@@ -12,6 +13,7 @@ import 'home_shell.dart';
 
 class AppRouter {
   static const tasks = '/';
+  static const dashboard = '/dashboard';
   static const pomodoro = '/pomodoro';
   static const agenda = '/agenda';
   static const routines = '/routines';
@@ -20,11 +22,19 @@ class AppRouter {
   static const settings = '/settings';
 
   static GoRouter router() => GoRouter(
-    initialLocation: agenda,
+    initialLocation: dashboard,
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(navigationShell: shell),
         branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: dashboard,
+                builder: (_, _) => const DashboardScreen(),
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(path: agenda, builder: (_, _) => const CalendarScreen()),
