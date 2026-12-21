@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -322,6 +324,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: const Text('Backup completo (JSON)'),
                   onTap: () => _exportBackup(context, ref),
                 ),
+                const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  leading: const Icon(Icons.restore_outlined),
+                  title: const Text('Restaurar tareas desde backup'),
+                  subtitle: const Text(
+                    'Añade las tareas del archivo sin borrar las actuales',
+                  ),
+                  onTap: () => _importBackup(context, ref),
+                ),
               ],
             ),
           ),
@@ -408,37 +419,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
-    final tasks = await ref.read(taskRepositoryProvider).watchAll().first;
-    final projects = await ref.read(projectRepositoryProvider).watchAll().first;
-    final goals = await ref
-        .read(goalRepositoryProvider)
-        .watchObjectives()
-        .first;
-    final blocks = await ref
-        .read(timeBlockRepositoryProvider)
-        .getByDayRange(0, 99999999);
-    final json = _backupToJson(tasks, projects, goals, blocks);
+    final json = await ref.read(databaseProvider).exportCompleteBackup();
     await _shareText(json, 'json', 'application/json');
   }
 
-  String _backupToJson(
-    List<Task> tasks,
-    List<Project> projects,
-    List<Goal> goals,
-    List<TimeBlock> blocks,
-  ) {
-    final buffer = StringBuffer(
-      '{\n"exportedAt":"${DateTime.now().toIso8601String()}",\n',
+  Future<void> _importBackup(BuildContext context, WidgetRef ref) async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
     );
-    buffer.write('"tasks":${_tasksToJson(tasks, {})},\n');
-    buffer.write(
-      '"projects":[${projects.map((p) => '{"name":"${_esc(p.name)}"}').join(',')}],\n',
-    );
-    buffer.write(
-      '"goals":[${goals.map((g) => '{"title":"${_esc(g.title)}"}').join(',')}],\n',
-    );
-    buffer.write('"timeBlocks":${blocks.length}\n}');
-    return buffer.toString();
+    if (file == null) return;
+    try {
+      final bytes = await file.readAsBytes();
+      await ref
+          .read(databaseProvider)
+          .restoreCompleteBackup(utf8.decode(bytes));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Backup completo restaurado')),
+        );
+      }
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('El archivo no es un backup válido')),
+        );
+      }
+    }
   }
 
   String _escCsv(String s) =>
@@ -473,5 +480,5 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   String _esc(String s) => s.replaceAll('"', '\\"');
 
-  List<int> _utf8(String s) => s.codeUnits;
+  List<int> _utf8(String s) => utf8.encode(s);
 }

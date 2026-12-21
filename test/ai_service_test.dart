@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flowpilot/features/ai/ai_service.dart';
-import 'package:flowpilot/features/ai/openrouter_client.dart';
+import 'package:flowpilot/features/settings/ai/ai_service.dart';
+import 'package:flowpilot/features/settings/ai/openrouter_client.dart';
 
 class FakeOpenRouterClient extends OpenRouterClient {
   FakeOpenRouterClient(this.responder) : super(baseUrl: 'http://fake');

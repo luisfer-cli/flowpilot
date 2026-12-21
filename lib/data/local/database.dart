@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -147,4 +148,97 @@ class FlowPilotDatabase extends _$FlowPilotDatabase {
     final rows = await select(settingsTable).get();
     return {for (final r in rows) r.key: r.value};
   }
+
+  /// Exports every user table, not just the task-related repositories.
+  /// Keeping this at the database boundary makes new backup consumers unable
+  /// to accidentally omit a feature's data.
+  Future<String> exportCompleteBackup() async {
+    final tables = _backupTables;
+    final data = <String, Object?>{
+      'format': 'flowpilot-database-backup-v2',
+      'schemaVersion': schemaVersion,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'tables': <String, Object?>{},
+    };
+    final output = data['tables']! as Map<String, Object?>;
+    for (final table in tables) {
+      final rows = await customSelect('SELECT * FROM "$table"').get();
+      output[table] = rows.map((row) => row.data).toList();
+    }
+    return const JsonEncoder.withIndent('  ').convert(data);
+  }
+
+  /// Restores a v2 backup atomically. Existing rows are replaced so the
+  /// result is an exact local snapshot rather than a partial merge.
+  Future<void> restoreCompleteBackup(String source) async {
+    final decoded = jsonDecode(source);
+    if (decoded is! Map<String, Object?> ||
+        decoded['format'] != 'flowpilot-database-backup-v2' ||
+        decoded['tables'] is! Map) {
+      throw const FormatException('Formato de backup no compatible');
+    }
+    final tables = decoded['tables']! as Map;
+    await transaction(() async {
+      for (final table in _backupTables.reversed) {
+        await customStatement('DELETE FROM "$table"');
+      }
+      for (final table in _backupTables) {
+        final rows = tables[table];
+        if (rows is! List) continue;
+        for (final row in rows.whereType<Map>()) {
+          final values = <String, Object?>{
+            for (final entry in row.entries) entry.key.toString(): entry.value,
+          };
+          if (values.isEmpty) continue;
+          final columns = values.keys
+              .where(
+                (column) =>
+                    RegExp(r'^[a-zA-Z_][a-zA-Z0-9_]*$').hasMatch(column),
+              )
+              .toList();
+          if (columns.isEmpty) continue;
+          final placeholders = List.filled(columns.length, '?').join(', ');
+          await customStatement(
+            'INSERT OR REPLACE INTO "$table" '
+            '(${columns.map((column) => '"$column"').join(', ')}) '
+            'VALUES ($placeholders)',
+            [for (final column in columns) values[column]],
+          );
+        }
+      }
+    });
+  }
+
+  static const _backupTables = <String>[
+    'areas',
+    'goals',
+    'projects',
+    'milestones',
+    'task_statuses',
+    'contexts',
+    'categories',
+    'tags',
+    'task_tags',
+    'tasks',
+    'recurrence_rules',
+    'time_blocks',
+    'schedule_templates',
+    'schedule_template_blocks',
+    'time_entries',
+    'activity_categories',
+    'category_time_goals',
+    'pomodoro_sessions',
+    'habits',
+    'habit_completions',
+    'routines',
+    'routine_completions',
+    'calendar_events',
+    'reminders',
+    'notes',
+    'relations',
+    'energy_logs',
+    'automation_rules',
+    'settings_table',
+    'journal_entries',
+  ];
 }

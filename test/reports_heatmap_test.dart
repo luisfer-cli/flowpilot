@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flowpilot/app/theme.dart';
 import 'package:flowpilot/data/repositories/reports_repository.dart';
-import 'package:flowpilot/features/stats/reports_charts.dart';
+import 'package:flowpilot/features/insights/stats/reports_charts.dart';
 
 void main() {
   testWidgets('yearly consistency map fills the report card width', (

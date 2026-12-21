@@ -3,7 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flowpilot/data/local/database.dart';
-import 'package:flowpilot/features/recurrence/recurrence_engine.dart';
+import 'package:flowpilot/features/planning/recurrence/recurrence_engine.dart';
 
 RecurrenceRule rule({
   String freq = 'daily',

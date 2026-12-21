@@ -5,7 +5,7 @@ class AppTheme {
 
   static ThemeData light({bool compact = false, Color seedColor = seed}) {
     final scheme = ColorScheme.fromSeed(seedColor: seedColor).copyWith(
-      surface: const Color(0xFFF6F8F6),
+      surface: const Color(0xFFF4F7F5),
       surfaceContainerLow: Colors.white,
       surfaceContainer: const Color(0xFFEDF3EF),
       surfaceContainerHighest: const Color(0xFFE4EDE8),
@@ -89,7 +89,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(compact ? 16 : 20),
+          borderRadius: BorderRadius.circular(compact ? 16 : 22),
           side: BorderSide(color: scheme.outlineVariant),
         ),
         color: scheme.surfaceContainerLow,
@@ -182,7 +182,7 @@ class AppTheme {
         extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: compact ? 64 : 72,
+        height: compact ? 68 : 76,
         backgroundColor: scheme.surfaceContainerLow,
         indicatorColor: scheme.primaryContainer,
         elevation: 0,

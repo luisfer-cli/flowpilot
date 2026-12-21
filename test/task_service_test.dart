@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flowpilot/app/providers.dart';
 import 'package:flowpilot/data/local/database.dart';
 import 'package:flowpilot/data/repositories/task_repository.dart';
-import 'package:flowpilot/features/recurrence/recurrence_engine.dart';
+import 'package:flowpilot/features/planning/recurrence/recurrence_engine.dart';
 
 void main() {
   late FlowPilotDatabase db;

@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flowpilot/data/local/database.dart';
 import 'package:flowpilot/data/repositories/pomodoro_repository.dart';
 import 'package:flowpilot/data/repositories/time_entry_repository.dart';
-import 'package:flowpilot/features/pomodoro/pomodoro_timer.dart';
+import 'package:flowpilot/features/focus/pomodoro/pomodoro_timer.dart';
 
 void main() {
   late FlowPilotDatabase db;

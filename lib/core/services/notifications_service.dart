@@ -101,6 +101,20 @@ class NotificationsService {
     }
   }
 
+  Future<void> scheduleTaskReminder({
+    required String taskId,
+    required String title,
+    required DateTime dueDate,
+  }) {
+    final safeId = taskId.hashCode & 0x7fffffff;
+    return schedule(
+      id: safeId,
+      title: 'FlowPilot · $title',
+      body: 'Es hora de trabajar en esta tarea',
+      at: dueDate,
+    );
+  }
+
   Future<void> cancel(int id) async {
     if (!_initialized) return;
     try {

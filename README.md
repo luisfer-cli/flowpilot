@@ -81,7 +81,14 @@ lib/
   app/          App shell, routing, theme, and providers
   core/         Shared utilities and services
   data/         Drift database and repositories
-  features/     Tasks, calendar, goals, focus, reports, and other modules
+  features/
+    home/       Daily dashboard
+    planning/   Tasks, calendar, schedules, recurrence, review
+    focus/      Focus timer and time tracking
+    goals/      Goals and routines
+    insights/   Reports and charts
+    settings/   Settings, categories, and AI integration
+    onboarding/ First-run experience
   l10n/         Spanish and English localization
   shared/       Reusable UI components
 test/           Unit and widget tests

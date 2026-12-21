@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/dashboard/dashboard_screen.dart';
+import '../features/home/dashboard/dashboard_screen.dart';
 import '../features/goals/goals_screen.dart';
-import '../features/habits/habits_module_screen.dart';
-import '../features/calendar/calendar_screen.dart';
-import '../features/pomodoro/pomodoro_screen.dart';
-import '../features/stats/analysis_screen.dart';
-import '../features/tasks/task_edit_screen.dart';
-import '../features/tasks/tasks_screen.dart';
+import '../features/goals/habits/habits_module_screen.dart';
+import '../features/planning/calendar/calendar_screen.dart';
+import '../features/focus/pomodoro/pomodoro_screen.dart';
+import '../features/insights/stats/analysis_screen.dart';
+import '../features/planning/tasks/task_edit_screen.dart';
+import '../features/planning/tasks/tasks_screen.dart';
 import '../features/settings/settings_screen.dart';
 import 'home_shell.dart';
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../categories/category_manager.dart';
+import '../settings/categories/category_manager.dart';
 
 Future<bool> showFirstRunTour(BuildContext context) async {
   return await showDialog<bool>(
