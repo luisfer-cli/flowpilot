@@ -22,13 +22,17 @@ class TaskEditScreen extends ConsumerStatefulWidget {
 
 class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
   final _title = TextEditingController();
+  final _description = TextEditingController();
   final _dueDate = TextEditingController();
+  final _startDate = TextEditingController();
+  final _estimate = TextEditingController();
 
   String? _status;
   int _priority = kPriorityNone;
   String? _categoryId;
   int? _energy;
   DateTime? _due;
+  DateTime? _start;
 
   bool _loading = true;
   Task? _currentTask;
@@ -56,7 +60,12 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
     setState(() {
       _currentTask = task;
       _title.text = task.title;
+      _description.text = task.description ?? '';
       _dueDate.text = task.dueDate == null ? '' : formatDate(task.dueDate!);
+      _startDate.text = task.startDate == null
+          ? ''
+          : formatDate(task.startDate!);
+      _estimate.text = task.estimatedMinutes?.toString() ?? '';
       _status = kDefaultStatuses.contains(task.status)
           ? task.status
           : kStatusPending;
@@ -64,6 +73,7 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
       _categoryId = task.categoryId;
       _energy = task.energyRequired;
       _due = task.dueDate;
+      _start = task.startDate;
       _loading = false;
     });
   }
@@ -71,17 +81,21 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
   @override
   void dispose() {
     _title.dispose();
+    _description.dispose();
     _dueDate.dispose();
+    _startDate.dispose();
+    _estimate.dispose();
     super.dispose();
   }
 
   Future<void> _pickDate(
     TextEditingController ctrl,
     void Function(DateTime?) set,
+    DateTime? current,
   ) async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: current ?? DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
@@ -99,14 +113,32 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
       ).showSnackBar(const SnackBar(content: Text('El título es obligatorio')));
       return;
     }
+    final estimateText = _estimate.text.trim();
+    final estimatedMinutes = estimateText.isEmpty
+        ? null
+        : int.tryParse(estimateText);
+    if (estimateText.isNotEmpty &&
+        (estimatedMinutes == null || estimatedMinutes <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El tiempo estimado debe ser mayor que cero.'),
+        ),
+      );
+      return;
+    }
     final taskRepo = ref.read(taskRepositoryProvider);
 
     final companion = TasksCompanion(
       title: Value(_title.text.trim()),
+      description: Value(
+        _description.text.trim().isEmpty ? null : _description.text.trim(),
+      ),
       status: Value(_status ?? _currentTask?.status ?? kStatusPending),
       priority: Value(_priority),
       categoryId: Value(_categoryId),
       dueDate: Value(_due),
+      startDate: Value(_start),
+      estimatedMinutes: Value(estimatedMinutes),
       energyRequired: Value(_energy),
       completedAt: Value(_currentTask?.completedAt),
     );
@@ -233,20 +265,54 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                TextField(
+                  controller: _description,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Descripción',
+                    hintText: 'Añade contexto o el siguiente paso',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: 20),
                 _categoryDropdown(),
                 const SizedBox(height: 20),
                 _prioritySelector(),
                 const SizedBox(height: 20),
                 _datePickerField(
+                  label: 'Fecha de inicio',
+                  value: _startDate.text,
+                  onTap: () =>
+                      _pickDate(_startDate, (date) => _start = date, _start),
+                  onClear: _start == null
+                      ? null
+                      : () => setState(() {
+                          _start = null;
+                          _startDate.clear();
+                        }),
+                ),
+                const SizedBox(height: 16),
+                _datePickerField(
                   label: 'Fecha límite',
                   value: _dueDate.text,
-                  onTap: () => _pickDate(_dueDate, (date) => _due = date),
+                  onTap: () => _pickDate(_dueDate, (date) => _due = date, _due),
                   onClear: _due == null
                       ? null
                       : () => setState(() {
                           _due = null;
                           _dueDate.clear();
                         }),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _estimate,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Tiempo estimado (minutos)',
+                    hintText: 'Opcional',
+                    prefixIcon: Icon(Icons.schedule),
+                  ),
                 ),
                 const SizedBox(height: 20),
                 _energySelector(),

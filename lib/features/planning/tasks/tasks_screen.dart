@@ -33,6 +33,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   String _query = '';
   String? _categoryId;
   int? _priorityFilter;
+  bool _showAdvancedFilters = false;
 
   @override
   void dispose() {
@@ -122,7 +123,21 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       ),
                     ),
                   ),
-                if (filtered.isEmpty)
+                if (tasksAsync.isLoading)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (tasksAsync.hasError)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.error_outline,
+                      title: 'No se pudieron cargar las tareas',
+                      subtitle: '${tasksAsync.error}',
+                    ),
+                  )
+                else if (filtered.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyState(
@@ -184,82 +199,113 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   Widget _buildFilters(List<Task> tasks) {
     final categories =
         ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
-    final chips = <Widget>[
-      Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: FilterChip(
-          label: Text('Hoy (${_countFor(tasks, _TaskView.today)})'),
-          selected: _view == _TaskView.today,
-          onSelected: (_) => setState(() => _view = _TaskView.today),
-        ),
-      ),
-      for (final view in [_TaskView.inbox, _TaskView.upcoming, _TaskView.all])
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: FilterChip(
-            label: Text('${view.label} (${_countFor(tasks, view)})'),
-            selected: _view == view,
-            onSelected: (_) => setState(() => _view = view),
-          ),
-        ),
-      Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: FilterChip(
-          avatar: const Icon(Icons.flag_outlined, size: 16),
-          label: const Text('Prioridad alta'),
-          selected: _priorityFilter == 3,
-          onSelected: (selected) =>
-              setState(() => _priorityFilter = selected ? 3 : null),
-        ),
-      ),
-      for (final category in categories)
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: FilterChip(
-            avatar: Icon(
-              Icons.label_outline,
-              size: 16,
-              color: Color(category.color),
-            ),
-            label: Text(category.name),
-            selected: _categoryId == category.id,
-            onSelected: (selected) =>
-                setState(() => _categoryId = selected ? category.id : null),
-          ),
-        ),
-    ];
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         children: [
-          TextField(
-            controller: _search,
-            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-            decoration: InputDecoration(
-              hintText: 'Buscar tareas…',
-              prefixIcon: const Icon(Icons.search),
-              isDense: true,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  onChanged: (v) =>
+                      setState(() => _query = v.trim().toLowerCase()),
+                  decoration: const InputDecoration(
+                    hintText: 'Buscar tareas…',
+                    prefixIcon: Icon(Icons.search),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: _showAdvancedFilters
+                    ? 'Ocultar filtros'
+                    : 'Más filtros',
+                onPressed: () => setState(
+                  () => _showAdvancedFilters = !_showAdvancedFilters,
+                ),
+                icon: Icon(
+                  _categoryId != null || _priorityFilter != null
+                      ? Icons.filter_alt
+                      : Icons.tune,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(children: chips),
-          ),
-          if (_categoryId != null || _priorityFilter != null) ...[
-            const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() {
-                  _categoryId = null;
-                  _priorityFilter = null;
-                }),
-                icon: const Icon(Icons.clear, size: 17),
-                label: const Text('Limpiar filtros avanzados'),
-              ),
+            child: SegmentedButton<_TaskView>(
+              showSelectedIcon: false,
+              segments: [
+                for (final view in _TaskView.values)
+                  ButtonSegment(
+                    value: view,
+                    label: Text('${view.label} ${_countFor(tasks, view)}'),
+                  ),
+              ],
+              selected: {_view},
+              onSelectionChanged: (selection) =>
+                  setState(() => _view = selection.first),
             ),
+          ),
+          if (_showAdvancedFilters) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String?>(
+                    initialValue: categories.any((c) => c.id == _categoryId)
+                        ? _categoryId
+                        : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Categoría',
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Todas')),
+                      for (final category in categories)
+                        DropdownMenuItem(
+                          value: category.id,
+                          child: Text(
+                            category.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _categoryId = value),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  avatar: const Icon(Icons.flag_outlined, size: 16),
+                  label: const Text('Alta'),
+                  selected: _priorityFilter == 3,
+                  onSelected: (selected) =>
+                      setState(() => _priorityFilter = selected ? 3 : null),
+                ),
+                if (_categoryId != null || _priorityFilter != null)
+                  IconButton(
+                    tooltip: 'Limpiar filtros',
+                    onPressed: () => setState(() {
+                      _categoryId = null;
+                      _priorityFilter = null;
+                    }),
+                    icon: const Icon(Icons.clear),
+                  ),
+              ],
+            ),
+            if (_categoryId != null || _priorityFilter != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Filtros avanzados activos',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
           ],
         ],
       ),
