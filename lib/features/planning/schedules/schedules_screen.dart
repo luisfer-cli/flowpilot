@@ -16,23 +16,13 @@ class SchedulesView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Horarios semanales',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Nuevo horario',
-              icon: const Icon(Icons.add),
-              onPressed: () => _createSchedule(context, ref),
-            ),
-          ],
-        ),
-        const Text(
-          'Agrupa cursos, turnos o bloques que se repiten cada semana.',
+        ModuleHeader(
+          title: 'Horarios',
+          action: IconButton(
+            tooltip: 'Nuevo horario',
+            icon: const Icon(Icons.add),
+            onPressed: () => _createSchedule(context, ref),
+          ),
         ),
         const SizedBox(height: 12),
         schedules.when(
@@ -188,14 +178,21 @@ class _ScheduleCard extends ConsumerWidget {
                             ),
                           ),
                           PopupMenuButton<String>(
+                            tooltip: 'Más opciones',
                             onSelected: (action) async {
-                              if (action == 'delete') {
+                              if (action == 'view') {
+                                _viewSchedule(context);
+                              } else if (action == 'delete') {
                                 await ref
                                     .read(scheduleRepositoryProvider)
                                     .deleteTemplate(template.id);
                               }
                             },
                             itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'view',
+                                child: Text('Ver horario'),
+                              ),
                               PopupMenuItem(
                                 value: 'delete',
                                 child: Text('Eliminar horario'),
@@ -231,10 +228,221 @@ class _ScheduleCard extends ConsumerWidget {
     );
   }
 
+  void _viewSchedule(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => _SchedulePreviewDialog(template: template),
+    );
+  }
+
   static String _day(int day) =>
       const ['L', 'M', 'X', 'J', 'V', 'S', 'D'][day - 1];
   static String _time(int minutes) =>
       '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+}
+
+class _SchedulePreviewDialog extends ConsumerWidget {
+  const _SchedulePreviewDialog({required this.template});
+  final ScheduleTemplate template;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final blocks = ref.watch(scheduleBlocksProvider(template.id));
+    final category = ref
+        .watch(globalCategoriesProvider)
+        .valueOrNull
+        ?.where((item) => item.id == template.categoryId)
+        .firstOrNull;
+    final accent = category == null
+        ? Theme.of(context).colorScheme.primary
+        : Color(category.color);
+    return Dialog(
+      child: SizedBox(
+        width: 980,
+        height: MediaQuery.sizeOf(context).height * .82,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      template.name,
+                      style: Theme.of(context).textTheme.titleLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar vista previa',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: blocks.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => Center(child: Text('$error')),
+                  data: (items) => items.isEmpty
+                      ? const Center(
+                          child: Text('Este horario no tiene bloques.'),
+                        )
+                      : _WeeklyScheduleGrid(items: items, accent: accent),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeeklyScheduleGrid extends StatelessWidget {
+  const _WeeklyScheduleGrid({required this.items, required this.accent});
+
+  final List<ScheduleTemplateBlock> items;
+  final Color accent;
+
+  static const _hourHeight = 56.0;
+  static const _timeWidth = 58.0;
+  static const _dayWidth = 112.0;
+  static const _headerHeight = 42.0;
+  static const _days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+  @override
+  Widget build(BuildContext context) {
+    final earliest = items
+        .map((item) => item.startMinutes)
+        .reduce((a, b) => a < b ? a : b);
+    final latest = items
+        .map((item) => item.endMinutes)
+        .reduce((a, b) => a > b ? a : b);
+    final earliestHour = earliest ~/ 60;
+    final latestHour = (latest + 59) ~/ 60;
+    final firstHour = earliestHour < 7 ? earliestHour : 7;
+    final lastHour = (latestHour > 22 ? latestHour : 22).clamp(
+      firstHour + 1,
+      24,
+    );
+    final hours = lastHour - firstHour;
+    final width = _timeWidth + _dayWidth * 7;
+    final height = _headerHeight + _hourHeight * hours;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scrollbar(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SingleChildScrollView(
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: _timeWidth,
+                  right: 0,
+                  top: 0,
+                  height: _headerHeight,
+                  child: Row(
+                    children: [
+                      for (final day in _days)
+                        SizedBox(
+                          width: _dayWidth,
+                          child: Center(
+                            child: Text(
+                              day,
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                for (var hour = firstHour; hour <= lastHour; hour++)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: _headerHeight + (hour - firstHour) * _hourHeight,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: _timeWidth - 6,
+                          child: Text(
+                            '${hour.toString().padLeft(2, '0')}:00',
+                            textAlign: TextAlign.end,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Divider(
+                            height: 1,
+                            color: scheme.outlineVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                for (final item in items)
+                  Positioned(
+                    left: _timeWidth + (item.weekday - 1) * _dayWidth + 3,
+                    top:
+                        _headerHeight +
+                        (item.startMinutes / 60 - firstHour) * _hourHeight,
+                    width: _dayWidth - 6,
+                    height:
+                        ((item.endMinutes - item.startMinutes) /
+                                60 *
+                                _hourHeight)
+                            .clamp(28, height)
+                            .toDouble(),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: .14),
+                        border: Border(
+                          left: BorderSide(color: accent, width: 3),
+                        ),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: scheme.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          Text(
+                            '${_ScheduleCard._time(item.startMinutes)}–${_ScheduleCard._time(item.endMinutes)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _BlockPreview extends StatelessWidget {

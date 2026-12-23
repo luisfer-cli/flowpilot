@@ -71,7 +71,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nueva meta'));
+    await tester.tap(find.byTooltip('Nueva meta'));
     await tester.pumpAndSettle();
 
     expect(find.text('Categoría'), findsOneWidget);

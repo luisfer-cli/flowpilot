@@ -62,45 +62,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: ModuleHeader(
+                      title:
                           Localizations.localeOf(context).languageCode == 'en'
-                              ? 'YOUR SPACE'
-                              : 'TU ESPACIO',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.4,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          Localizations.localeOf(context).languageCode == 'en'
-                              ? 'Tasks'
-                              : 'Tareas',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1,
-                              ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          Localizations.localeOf(context).languageCode == 'en'
-                              ? 'Make room for what matters.'
-                              : 'Haz espacio para lo que importa.',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                      ],
+                          ? 'Tasks'
+                          : 'Tareas',
                     ),
                   ),
                 ),

@@ -342,6 +342,8 @@ void main() {
     await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
     expect(find.text('Modo compacto'), findsOneWidget);
+    await tester.ensureVisible(find.text('Modo compacto'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Modo compacto'));
     await tester.pumpAndSettle();
     expect(

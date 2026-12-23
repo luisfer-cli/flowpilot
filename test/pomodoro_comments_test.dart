@@ -10,6 +10,31 @@ import 'package:flowpilot/features/focus/pomodoro/pomodoro_screen.dart';
 import 'package:flowpilot/features/focus/pomodoro/pomodoro_timer.dart';
 
 void main() {
+  testWidgets('starting without category or comment asks for confirmation', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: Scaffold(body: PomodoroView())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Iniciar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sesión sin detalles'), findsOneWidget);
+    await tester.tap(find.text('Iniciar de todos modos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pausar'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
   testWidgets('Pomodoro comments can be saved, reused, and tracked', (
     tester,
   ) async {
@@ -25,7 +50,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-
+    expect(find.text('Historial'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Actividad'),
       160,

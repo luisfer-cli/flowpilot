@@ -20,7 +20,6 @@ class PomodoroModuleScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const ModuleTabHost(
     title: 'Foco',
-    showTitle: false,
     tabs: [
       (label: 'Foco', icon: Icons.center_focus_strong, body: PomodoroView()),
       (label: 'Registros', icon: Icons.timelapse, body: TrackingView()),
@@ -36,7 +35,6 @@ class PomodoroView extends ConsumerStatefulWidget {
 }
 
 class _PomodoroViewState extends ConsumerState<PomodoroView> {
-  bool _showConfig = false;
   final _sessionNote = TextEditingController();
   List<({String text, String? categoryId})> _savedComments = [];
 
@@ -151,7 +149,58 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
             IconButton(
               icon: const Icon(Icons.tune),
               tooltip: 'Configuración',
-              onPressed: () => setState(() => _showConfig = !_showConfig),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (context) => SafeArea(
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(context).height * .8,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      child: _ConfigCard(controller: controller),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Explicación de los modos',
+              icon: const Icon(Icons.help_outline),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Modos de trabajo'),
+                  content: const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _ModeExplanation(
+                        title: 'Libre',
+                        description: 'Inicia y detén el temporizador cuando quieras, sin ciclos ni cuenta regresiva.',
+                      ),
+                      _ModeExplanation(
+                        title: 'Pomodoro',
+                        description: 'Alterna periodos de foco con descansos cortos y largos.',
+                      ),
+                      _ModeExplanation(
+                        title: 'Deep Work',
+                        description: 'Mantén una sesión de foco con cuenta regresiva, sin descansos automáticos.',
+                      ),
+                      _ModeExplanation(
+                        title: 'Flow',
+                        description: 'Trabaja a tu ritmo y toma un descanso proporcional al tiempo de foco.',
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Entendido'),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -161,46 +210,50 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Modo de trabajo · predeterminado',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SegmentedButton<FocusMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: FocusMode.free,
-                        icon: Icon(Icons.timer_outlined),
-                        label: Text('Libre'),
+                LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
                       ),
-                      ButtonSegment(
-                        value: FocusMode.pomodoro,
-                        icon: Icon(Icons.hourglass_top),
-                        label: Text('Pomodoro'),
+                      child: Center(
+                        child: SegmentedButton<FocusMode>(
+                          segments: const [
+                            ButtonSegment(
+                              value: FocusMode.free,
+                              icon: Icon(Icons.timer_outlined),
+                              label: Text('Libre'),
+                            ),
+                            ButtonSegment(
+                              value: FocusMode.pomodoro,
+                              icon: Icon(Icons.hourglass_top),
+                              label: Text('Pomodoro'),
+                            ),
+                            ButtonSegment(
+                              value: FocusMode.deepWork,
+                              icon: Icon(Icons.do_not_disturb_on_outlined),
+                              label: Text('Deep Work'),
+                            ),
+                            ButtonSegment(
+                              value: FocusMode.flowmodoro,
+                              icon: Icon(Icons.waves),
+                              label: Text('Flow'),
+                            ),
+                          ],
+                          selected: {state.mode},
+                          onSelectionChanged: state.isRunning
+                              ? null
+                              : (selection) {
+                                  final mode = selection.first;
+                                  controller.setMode(mode);
+                                  ref
+                                      .read(preferredFocusModeProvider.notifier)
+                                      .set(mode);
+                                },
+                        ),
                       ),
-                      ButtonSegment(
-                        value: FocusMode.deepWork,
-                        icon: Icon(Icons.do_not_disturb_on_outlined),
-                        label: Text('Deep Work'),
-                      ),
-                      ButtonSegment(
-                        value: FocusMode.flowmodoro,
-                        icon: Icon(Icons.waves),
-                        label: Text('Flow'),
-                      ),
-                    ],
-                    selected: {state.mode},
-                    onSelectionChanged: state.isRunning
-                        ? null
-                        : (selection) {
-                            final mode = selection.first;
-                            controller.setMode(mode);
-                            ref
-                                .read(preferredFocusModeProvider.notifier)
-                                .set(mode);
-                          },
+                    ),
                   ),
                 ),
               ],
@@ -221,16 +274,8 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
         _buildSessionComments(state.isRunning, state.categoryId, controller),
         const SizedBox(height: 8),
         _TaskSelector(state: state, controller: controller),
-        if (_showConfig) ...[
-          const SizedBox(height: 16),
-          _ConfigCard(controller: controller),
-        ],
         const SizedBox(height: 16),
         _StatsToday(),
-        const SizedBox(height: 16),
-        SectionHeader('Historial'),
-        const SizedBox(height: 6),
-        _History(),
         const SizedBox(height: 96),
       ],
     );
@@ -318,6 +363,25 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
       ),
     );
   }
+}
+
+class _ModeExplanation extends StatelessWidget {
+  const _ModeExplanation({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleSmall),
+        Text(description),
+      ],
+    ),
+  );
 }
 
 class _TimerCard extends StatelessWidget {
@@ -453,7 +517,30 @@ class _TimerCard extends StatelessWidget {
                   ),
                 ] else ...[
                   FilledButton.icon(
-                    onPressed: () {
+                    onPressed: () async {
+                      if (state.categoryId == null &&
+                          note?.trim().isNotEmpty != true) {
+                        final shouldStart = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Sesión sin detalles'),
+                            content: const Text(
+                              'No seleccionaste una categoría ni escribiste un comentario. Puedes iniciar así, pero luego será más difícil identificar esta sesión en Registros.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                child: const Text('Volver'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text('Iniciar de todos modos'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (shouldStart != true) return;
+                      }
                       controller.setEntryNote(note);
                       controller.start();
                     },
@@ -772,76 +859,6 @@ class _StatsToday extends ConsumerWidget {
   }
 }
 
-class _History extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final historyAsync = ref.watch(pomodoroHistoryProvider);
-
-    return historyAsync.when(
-      loading: () => const LinearProgressIndicator(),
-      error: (e, _) => Text('$e'),
-      data: (sessions) => sessions.isEmpty
-          ? const EmptyState(
-              icon: Icons.history,
-              title: 'Sin sesiones todavía',
-              subtitle: 'Completa tu primer pomodoro',
-            )
-          : Column(
-              children: [for (final s in sessions) _SessionTile(session: s)],
-            ),
-    );
-  }
-}
-
-class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.session});
-
-  final PomodoroSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final IconData icon;
-    final Color color;
-    if (session.completed) {
-      icon = Icons.check_circle;
-      color = Colors.green;
-    } else if (session.abandoned) {
-      icon = Icons.block;
-      color = Colors.redAccent;
-    } else {
-      icon = Icons.remove_circle_outline;
-      color = Colors.orange;
-    }
-    final time = session.end ?? DateTime.now();
-    final duration = session.completed
-        ? '${session.plannedMinutes} min'
-        : '${time.difference(session.start).inMinutes} min';
-
-    return Card(
-      child: ListTile(
-        leading: Icon(icon, color: color),
-        title: Text(
-          '${formatDate(session.start)} · ${formatTimeOfDay(session.start)}',
-        ),
-        subtitle: Text(
-          session.completed
-              ? 'Completada'
-              : session.abandoned
-              ? 'Abandonada'
-              : 'Interrumpida',
-        ),
-        trailing: Text(
-          duration,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _FocusFullscreen extends ConsumerStatefulWidget {
   const _FocusFullscreen();
 
@@ -960,7 +977,3 @@ class _FocusFullscreenState extends ConsumerState<_FocusFullscreen> {
     return '$m:$sec';
   }
 }
-
-final pomodoroHistoryProvider = StreamProvider<List<PomodoroSession>>(
-  (ref) => ref.watch(pomodoroRepositoryProvider).watchRecent(),
-);

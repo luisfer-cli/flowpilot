@@ -27,28 +27,15 @@ class GoalsView extends ConsumerWidget {
     final goalsAsync = ref.watch(goalsModuleProvider);
     final categories = ref.watch(globalCategoriesProvider).valueOrNull ?? [];
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Metas',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-            FilledButton.icon(
-              onPressed: () => _showGoalEditor(context, ref, categories),
-              icon: const Icon(Icons.add),
-              label: const Text('Nueva meta'),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          'Elige en qué categoría quieres invertir tu tiempo y marca un ritmo que puedas sostener.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ModuleHeader(
+          title: 'Metas',
+          action: IconButton(
+            tooltip: 'Nueva meta',
+            icon: const Icon(Icons.add),
+            onPressed: () => _showGoalEditor(context, ref, categories),
+          ),
         ),
         const SizedBox(height: AppSpace.lg),
         goalsAsync.when(

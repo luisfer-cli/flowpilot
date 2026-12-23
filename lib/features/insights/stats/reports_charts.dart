@@ -32,6 +32,10 @@ class ReportsDashboard extends StatelessWidget {
           focusRatio: focusRatio,
           colors: colors,
         ),
+        if (snapshot.focusInsights != null) ...[
+          const SizedBox(height: 14),
+          _FocusInsightsCard(insights: snapshot.focusInsights!),
+        ],
         const SizedBox(height: 14),
         _ChartCard(
           title: category == null
@@ -88,6 +92,72 @@ class ReportsDashboard extends StatelessWidget {
       ],
     );
   }
+}
+
+class _FocusInsightsCard extends StatelessWidget {
+  const _FocusInsightsCard({required this.insights});
+
+  final FocusInsights insights;
+
+  @override
+  Widget build(BuildContext context) {
+    final period = switch (insights.bestTimeOfDay) {
+      'Madrugada' => '00:00–06:00',
+      'Mañana' => '06:00–12:00',
+      'Tarde' => '12:00–18:00',
+      'Noche' => '18:00–00:00',
+      _ => '',
+    };
+    return _ChartCard(
+      title: 'Patrones personales',
+      subtitle: 'Últimos 90 días',
+      icon: Icons.insights_outlined,
+      child: insights.hasEnoughData
+          ? Column(
+              children: [
+                _InsightRow(
+                  label: 'Franja con más tiempo',
+                  value: '${insights.bestTimeOfDay} · $period',
+                ),
+                const SizedBox(height: 10),
+                _InsightRow(
+                  label: 'Día con más tiempo',
+                  value:
+                      '${insights.bestWeekday} · ${insights.bestWeekdayAverageMinutes} min de media',
+                ),
+              ],
+            )
+          : Text(
+              'Registra sesiones en al menos 5 días para detectar tus patrones.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+    );
+  }
+}
+
+class _InsightRow extends StatelessWidget {
+  const _InsightRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+      ),
+      const SizedBox(width: 12),
+      Flexible(
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+    ],
+  );
 }
 
 class _DashboardHero extends StatelessWidget {

@@ -29,6 +29,7 @@ class ReportsSnapshot {
     required this.plannedScheduleMinutes,
     this.dailyMinutes = const {},
     this.dailyTaskCompletions = const {},
+    this.focusInsights,
   });
 
   final int totalMinutes;
@@ -46,10 +47,29 @@ class ReportsSnapshot {
   final int plannedScheduleMinutes;
   final Map<DateTime, int> dailyMinutes;
   final Map<DateTime, int> dailyTaskCompletions;
+  final FocusInsights? focusInsights;
 
   double get routineCompletionRate => plannedRoutineCount == 0
       ? 0
       : completedRoutineCount / plannedRoutineCount;
+}
+
+class FocusInsights {
+  const FocusInsights({
+    required this.sampleCount,
+    required this.activeDays,
+    required this.bestTimeOfDay,
+    required this.bestWeekday,
+    required this.bestWeekdayAverageMinutes,
+  });
+
+  final int sampleCount;
+  final int activeDays;
+  final String? bestTimeOfDay;
+  final String? bestWeekday;
+  final int bestWeekdayAverageMinutes;
+
+  bool get hasEnoughData => sampleCount >= 10 && activeDays >= 5;
 }
 
 class ReportsRepository {
@@ -91,6 +111,8 @@ class ReportsRepository {
         categoryMinutes[name] = (categoryMinutes[name] ?? 0) + minutes;
       }
     }
+
+    final insights = await _loadFocusInsights(taskById, filter.categoryId);
 
     final sessions =
         await (_db.select(_db.pomodoroSessions)..where(
@@ -211,6 +233,86 @@ class ReportsRepository {
       plannedScheduleMinutes: plannedScheduleMinutes,
       dailyMinutes: dailyMinutes,
       dailyTaskCompletions: dailyTaskCompletions,
+      focusInsights: insights,
+    );
+  }
+
+  Future<FocusInsights> _loadFocusInsights(
+    Map<String, Task> taskById,
+    String? categoryId,
+  ) async {
+    final now = DateTime.now();
+    final firstDay = _dayOnly(now.subtract(const Duration(days: 89)));
+    final entries =
+        await (_db.select(_db.timeEntries)..where(
+              (entry) =>
+                  entry.start.isBiggerOrEqualValue(firstDay) &
+                  entry.start.isSmallerOrEqualValue(now),
+            ))
+            .get();
+    const periods = ['Madrugada', 'Mañana', 'Tarde', 'Noche'];
+    final periodMinutes = <String, int>{};
+    final weekdayMinutes = <int, int>{};
+    final activeDays = <DateTime>{};
+    var sampleCount = 0;
+    for (final entry in entries) {
+      if (entry.end == null) continue;
+      final resolvedCategory =
+          entry.categoryId ?? taskById[entry.taskId]?.categoryId;
+      if (categoryId != null && resolvedCategory != categoryId) continue;
+      final minutes =
+          entry.durationMinutes ?? entry.end!.difference(entry.start).inMinutes;
+      if (minutes <= 0) continue;
+      sampleCount++;
+      final day = _dayOnly(entry.start);
+      activeDays.add(day);
+      final hour = entry.start.hour;
+      final periodIndex = hour < 6
+          ? 0
+          : hour < 12
+          ? 1
+          : hour < 18
+          ? 2
+          : 3;
+      periodMinutes[periods[periodIndex]] =
+          (periodMinutes[periods[periodIndex]] ?? 0) + minutes;
+      weekdayMinutes[day.weekday] =
+          (weekdayMinutes[day.weekday] ?? 0) + minutes;
+    }
+
+    final weekdayCounts = <int, int>{};
+    for (var offset = 0; offset < 90; offset++) {
+      final weekday = firstDay.add(Duration(days: offset)).weekday;
+      weekdayCounts[weekday] = (weekdayCounts[weekday] ?? 0) + 1;
+    }
+    final averages = {
+      for (final weekday in weekdayCounts.keys)
+        weekday: (weekdayMinutes[weekday] ?? 0) ~/ weekdayCounts[weekday]!,
+    };
+    final bestWeekday = averages.entries.reduce(
+      (a, b) => a.value >= b.value ? a : b,
+    );
+    const weekdayNames = [
+      'lunes',
+      'martes',
+      'miércoles',
+      'jueves',
+      'viernes',
+      'sábado',
+      'domingo',
+    ];
+    return FocusInsights(
+      sampleCount: sampleCount,
+      activeDays: activeDays.length,
+      bestTimeOfDay: periodMinutes.isEmpty
+          ? null
+          : periodMinutes.entries
+                .reduce((a, b) => a.value >= b.value ? a : b)
+                .key,
+      bestWeekday: bestWeekday.value == 0
+          ? null
+          : weekdayNames[bestWeekday.key - 1],
+      bestWeekdayAverageMinutes: bestWeekday.value,
     );
   }
 

@@ -78,4 +78,43 @@ void main() {
     expect(report.dailyMinutes[day], 60);
     expect(report.dailyTaskCompletions[day], 1);
   });
+
+  test(
+    'historical report finds the strongest focus window after enough data',
+    () async {
+      final db = FlowPilotDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final now = DateTime.now();
+      for (var day = 0; day < 5; day++) {
+        final date = DateTime(now.year, now.month, now.day - 14 + day);
+        for (final session in [
+          (hour: 9, minutes: 60),
+          (hour: 19, minutes: 30),
+        ]) {
+          await db
+              .into(db.timeEntries)
+              .insert(
+                TimeEntriesCompanion.insert(
+                  id: '$day-${session.hour}',
+                  start: date.add(Duration(hours: session.hour)),
+                  end: Value(
+                    date.add(
+                      Duration(hours: session.hour, minutes: session.minutes),
+                    ),
+                  ),
+                  durationMinutes: Value(session.minutes),
+                ),
+              );
+        }
+      }
+
+      final report = await ReportsRepository(db).load(
+        ReportFilter(start: now.subtract(const Duration(days: 1)), end: now),
+      );
+
+      expect(report.focusInsights?.bestTimeOfDay, 'Mañana');
+      expect(report.focusInsights?.sampleCount, 10);
+      expect(report.focusInsights?.activeDays, 5);
+    },
+  );
 }

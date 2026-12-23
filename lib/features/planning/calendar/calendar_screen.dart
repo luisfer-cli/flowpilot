@@ -481,6 +481,15 @@ class _TimeBlockGridState extends ConsumerState<TimeBlockGrid> {
   final ScrollController _scroll = ScrollController(
     initialScrollOffset: 6 * 60 * _pxPerMinute,
   );
+  bool _shouldCenterToday = true;
+
+  @override
+  void didUpdateWidget(covariant TimeBlockGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!isSameDay(oldWidget.date, widget.date)) {
+      _shouldCenterToday = true;
+    }
+  }
 
   @override
   void dispose() {
@@ -497,6 +506,25 @@ class _TimeBlockGridState extends ConsumerState<TimeBlockGrid> {
       error: (e, _) =>
           EmptyState(icon: Icons.error_outline, title: 'Error', subtitle: '$e'),
       data: (items) {
+        if (_shouldCenterToday) {
+          _shouldCenterToday = false;
+          if (isSameDay(widget.date, DateTime.now())) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || !_scroll.hasClients) return;
+              final now = DateTime.now();
+              final currentOffset =
+                  _gridHourInset + (now.hour * 60 + now.minute) * _pxPerMinute;
+              final target =
+                  currentOffset - _scroll.position.viewportDimension / 2;
+              _scroll.jumpTo(
+                target.clamp(
+                  _scroll.position.minScrollExtent,
+                  _scroll.position.maxScrollExtent,
+                ),
+              );
+            });
+          }
+        }
         final manualBlocks = [
           for (final item in items)
             if (item.manualBlock != null) item.manualBlock!,

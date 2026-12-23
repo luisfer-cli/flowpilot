@@ -12,7 +12,6 @@ class HabitsModuleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const ModuleTabHost(
       title: 'Planificación',
-      showTitle: false,
       tabs: [
         (
           label: 'Rutinas',

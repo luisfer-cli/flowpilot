@@ -58,6 +58,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          ModuleHeader(title: l10n.settings),
+          const SizedBox(height: 12),
           SectionHeader(l10n.appearance),
           const SizedBox(height: 6),
           Card(

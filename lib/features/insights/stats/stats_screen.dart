@@ -11,6 +11,7 @@ import '../../../core/utils/time_utils.dart';
 import '../../../data/local/database.dart';
 import '../../settings/categories/category_manager.dart';
 import '../../../data/repositories/reports_repository.dart';
+import '../../../shared/widgets.dart';
 import 'reports_charts.dart';
 
 enum _Range { today, week, month, year, custom }
@@ -24,7 +25,7 @@ class StatsView extends ConsumerStatefulWidget {
 
 class _StatsViewState extends ConsumerState<StatsView> {
   late final DateTime _now = DateTime.now();
-  _Range _range = _Range.year;
+  _Range _range = _Range.today;
   DateTime? _customStart;
   DateTime? _customEnd;
   String? _categoryId;
@@ -86,8 +87,10 @@ class _StatsViewState extends ConsumerState<StatsView> {
         .firstOrNull;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
+        const ModuleHeader(title: 'Reportes'),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
