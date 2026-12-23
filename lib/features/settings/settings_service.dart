@@ -126,7 +126,7 @@ class AppSettings {
     this.weekStartsMonday = true,
     this.notificationsEnabled = true,
     this.compactMode = false,
-    this.accentColor = AppAccentColor.teal,
+    this.accentColor = AppAccentColor.violet,
   });
 
   final String languageCode;
@@ -215,5 +215,5 @@ enum AppAccentColor {
   final Color color;
 
   static AppAccentColor fromName(String? value) =>
-      values.firstWhere((accent) => accent.name == value, orElse: () => teal);
+      values.firstWhere((accent) => accent.name == value, orElse: () => violet);
 }

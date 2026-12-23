@@ -42,6 +42,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final l10n = AppLocalizations.of(context);
     final destinations = [
       (
+        branch: 0,
         icon: Icons.space_dashboard_outlined,
         selected: Icons.space_dashboard,
         label: Localizations.localeOf(context).languageCode == 'en'
@@ -49,33 +50,38 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             : 'Inicio',
       ),
       (
+        branch: 1,
         icon: Icons.calendar_today_outlined,
         selected: Icons.calendar_today,
         label: l10n.agenda,
       ),
       (
+        branch: 2,
         icon: Icons.check_circle_outline,
         selected: Icons.check_circle,
         label: l10n.tasks,
       ),
-      (icon: Icons.timer_outlined, selected: Icons.timer, label: l10n.pomodoro),
       (
-        icon: Icons.repeat_outlined,
-        selected: Icons.repeat,
-        label: l10n.routines,
+        branch: 3,
+        icon: Icons.timer_outlined,
+        selected: Icons.timer,
+        label: l10n.pomodoro,
       ),
-      (icon: Icons.flag_outlined, selected: Icons.flag, label: 'Metas'),
       (
+        branch: 6,
         icon: Icons.insights_outlined,
         selected: Icons.insights,
         label: l10n.reports,
       ),
-      (
-        icon: Icons.settings_outlined,
-        selected: Icons.settings,
-        label: l10n.settings,
-      ),
     ];
+    final selectedDestination = destinations.indexWhere(
+      (item) => item.branch == navigationShell.currentIndex,
+    );
+    final selectedIndex = selectedDestination >= 0
+        ? selectedDestination
+        : navigationShell.currentIndex == 4 || navigationShell.currentIndex == 5
+        ? 3
+        : 4;
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -86,11 +92,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             children: [
               SafeArea(
                 child: NavigationRail(
-                  selectedIndex: navigationShell.currentIndex,
+                  selectedIndex: selectedIndex,
                   labelType: NavigationRailLabelType.all,
                   onDestinationSelected: (index) => navigationShell.goBranch(
-                    index,
-                    initialLocation: index == navigationShell.currentIndex,
+                    destinations[index].branch,
+                    initialLocation:
+                        destinations[index].branch ==
+                        navigationShell.currentIndex,
                   ),
                   leading: Padding(
                     padding: const EdgeInsets.only(top: 16, bottom: 28),
@@ -131,94 +139,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         builder: (context, constraints) {
           if (constraints.maxWidth >= 840) return const SizedBox.shrink();
           return NavigationBar(
-            selectedIndex: navigationShell.currentIndex < 4
-                ? navigationShell.currentIndex
-                : 4,
-            onDestinationSelected: (index) {
-              if (index == 4) {
-                _showMore(context, destinations);
-              } else {
-                navigationShell.goBranch(
-                  index,
-                  initialLocation: index == navigationShell.currentIndex,
-                );
-              }
-            },
+            selectedIndex: selectedIndex,
+            onDestinationSelected: (index) => navigationShell.goBranch(
+              destinations[index].branch,
+              initialLocation:
+                  destinations[index].branch == navigationShell.currentIndex,
+            ),
             destinations: [
-              for (final item in destinations.take(4))
+              for (final item in destinations)
                 NavigationDestination(
                   icon: Icon(item.icon),
                   selectedIcon: Icon(item.selected),
                   label: item.label,
                 ),
-              NavigationDestination(
-                icon: const Icon(Icons.more_horiz),
-                selectedIcon: const Icon(Icons.more_horiz),
-                label: Localizations.localeOf(context).languageCode == 'en'
-                    ? 'More'
-                    : 'Más',
-              ),
             ],
           );
         },
-      ),
-    );
-  }
-
-  void _showMore(
-    BuildContext context,
-    List<({IconData icon, IconData selected, String label})> destinations,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * .7,
-            ),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
-                  child: Text(
-                    Localizations.localeOf(context).languageCode == 'en'
-                        ? 'Explore FlowPilot'
-                        : 'Explora FlowPilot',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                for (var index = 4; index < destinations.length; index++)
-                  ListTile(
-                    leading: Icon(
-                      navigationShell.currentIndex == index
-                          ? destinations[index].selected
-                          : destinations[index].icon,
-                    ),
-                    title: Text(destinations[index].label),
-                    selected: navigationShell.currentIndex == index,
-                    selectedTileColor: Theme.of(context)
-                        .colorScheme
-                        .primaryContainer,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      navigationShell.goBranch(
-                        index,
-                        initialLocation: index == navigationShell.currentIndex,
-                      );
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

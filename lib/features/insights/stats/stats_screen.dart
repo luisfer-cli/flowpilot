@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'dart:typed_data';
 
 import '../../../app/providers.dart';
+import '../../../app/router.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../../data/local/database.dart';
 import '../../settings/categories/category_manager.dart';
@@ -116,6 +118,11 @@ class _StatsViewState extends ConsumerState<StatsView> {
               tooltip: 'Gestionar categorías',
               icon: const Icon(Icons.category_outlined),
               onPressed: () => showCategoryManager(context, ref),
+            ),
+            IconButton(
+              tooltip: 'Configuración',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => context.go(AppRouter.settings),
             ),
             IconButton(
               tooltip: 'Exportar reporte CSV',

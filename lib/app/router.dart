@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../features/home/dashboard/dashboard_screen.dart';
 import '../features/goals/goals_screen.dart';
 import '../features/goals/habits/habits_module_screen.dart';
+import '../features/goals/habits/routines_screen.dart';
 import '../features/planning/calendar/calendar_screen.dart';
+import '../features/planning/schedules/schedules_screen.dart';
 import '../features/focus/pomodoro/pomodoro_screen.dart';
 import '../features/insights/stats/analysis_screen.dart';
 import '../features/planning/tasks/task_edit_screen.dart';
@@ -39,7 +41,10 @@ class AppRouter {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: agenda, builder: (_, _) => const CalendarScreen()),
+              GoRoute(
+                path: agenda,
+                builder: (_, _) => const AgendaModuleScreen(),
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -89,6 +94,37 @@ class AppRouter {
             TaskEditScreen(taskId: state.uri.queryParameters['id']),
       ),
     ],
+  );
+}
+
+class AgendaModuleScreen extends StatelessWidget {
+  const AgendaModuleScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 3,
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text('Agenda'),
+        bottom: TabBar(
+          tabs: [
+            Tab(text: 'Calendario', icon: Icon(Icons.calendar_today_outlined)),
+            Tab(text: 'Rutinas', icon: Icon(Icons.repeat_outlined)),
+            Tab(
+              text: 'Horarios',
+              icon: Icon(Icons.calendar_view_week_outlined),
+            ),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        children: [
+          const CalendarScreen(),
+          const RoutinesView(),
+          const SchedulesView(),
+        ],
+      ),
+    ),
   );
 }
 
