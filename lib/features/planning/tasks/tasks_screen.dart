@@ -9,14 +9,13 @@ import '../../../shared/widgets.dart';
 import 'task_providers.dart';
 import 'widgets/task_card.dart';
 
-enum _TaskView { inbox, today, upcoming, all }
+enum _TaskView { inbox, today, upcoming }
 
 extension on _TaskView {
   String get label => switch (this) {
     _TaskView.inbox => 'Entrada',
     _TaskView.today => 'Hoy',
     _TaskView.upcoming => 'Próximas',
-    _TaskView.all => 'Todas',
   };
 }
 
@@ -56,13 +55,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             title: 'Error',
             subtitle: '$e',
           ),
-          data: (statuses) {
+          data: (_) {
             final tasks = tasksAsync.valueOrNull ?? const <Task>[];
             final filtered = _filterTasks(tasks);
-            final grouped = _view == _TaskView.all
-                ? _groupByStatus(filtered, statuses)
-                : const <MapEntry<TaskStatus, List<Task>>>[];
-
             return CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
@@ -161,12 +156,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             ),
                     ),
                   )
-                else if (_view == _TaskView.all) ...[
-                  for (final entry in grouped)
-                    SliverToBoxAdapter(
-                      child: _buildSection(entry.key, entry.value),
-                    ),
-                ] else
+                else
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -312,35 +302,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     );
   }
 
-  Widget _buildSection(TaskStatus status, List<Task> tasks) {
-    if (tasks.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(status.name, trailing: Text('${tasks.length}')),
-          const SizedBox(height: 6),
-          for (final task in tasks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: TaskCard(task: task),
-            ),
-        ],
-      ),
-    );
-  }
-
   List<Task> _filterTasks(List<Task> tasks, {_TaskView? view, String? query}) {
     final selectedView = view ?? _view;
     final search = query ?? _query;
     var result = tasks.where((task) {
       if (task.isArchived) return false;
-      if (selectedView == _TaskView.all) return true;
       if (selectedView == _TaskView.inbox) {
-        return task.status != kStatusCompleted &&
-            task.startDate == null &&
-            task.dueDate == null;
+        return true;
       }
       if (task.status == kStatusCompleted) return false;
       final now = DateTime.now();
@@ -392,34 +360,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     _TaskView.inbox => 'La bandeja está vacía',
     _TaskView.today => 'Nada pendiente para hoy',
     _TaskView.upcoming => 'Sin tareas próximas',
-    _TaskView.all => 'Sin tareas',
   };
 
   String get _emptySubtitle => switch (_view) {
     _TaskView.inbox => 'Captura aquí las tareas que aún no tienen fecha.',
     _TaskView.today => 'Crea una tarea o disfruta el espacio libre.',
     _TaskView.upcoming => 'Las tareas con fecha futura aparecerán aquí.',
-    _TaskView.all => 'Empieza por añadir algo que quieras lograr.',
   };
-
-  List<MapEntry<TaskStatus, List<Task>>> _groupByStatus(
-    List<Task> tasks,
-    List<TaskStatus> statuses,
-  ) {
-    final groups = <String, List<Task>>{};
-    for (final t in tasks) {
-      groups.putIfAbsent(t.status, () => []).add(t);
-    }
-    // Sort statuses in pipeline order, active first.
-    final ordered = [
-      ...statuses.where((s) => !_isTerminal(s.name)),
-      ...statuses.where((s) => _isTerminal(s.name)),
-    ];
-    return [
-      for (final s in ordered)
-        if (groups.containsKey(s.name)) MapEntry(s, groups[s.name]!),
-    ];
-  }
-
-  bool _isTerminal(String status) => status == kStatusCompleted;
 }

@@ -26,4 +26,15 @@
         android:maxLines="4"
         android:textSize="13sp"
         android:textColor="@android:color/black" />
+    <Button
+        android:id="@+id/widget_start"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Iniciar temporizador" />
+    <Button
+        android:id="@+id/widget_stop"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Detener temporizador"
+        android:visibility="gone" />
 </LinearLayout>

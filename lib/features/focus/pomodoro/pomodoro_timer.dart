@@ -127,6 +127,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
   String? _sessionId;
   DateTime? _sessionStart;
   String? _trackerEntryId;
+  String? _entryNote;
 
   /// Optional callback fired when a phase completes (focus or break).
   void Function(PomodoroPhase completed)? onPhaseComplete;
@@ -175,6 +176,10 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       categoryId: categoryId,
       clearCategory: categoryId == null,
     );
+  }
+
+  void setEntryNote(String? note) {
+    _entryNote = note;
   }
 
   void start() {
@@ -374,6 +379,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     _trackerEntryId = await timeRepo!.startTimer(
       taskId: state.taskId,
       categoryId: state.categoryId,
+      note: _entryNote,
       source: switch (state.mode) {
         FocusMode.free => 'manual',
         FocusMode.pomodoro => 'pomodoro',
@@ -381,6 +387,7 @@ class PomodoroController extends StateNotifier<PomodoroState> {
         FocusMode.flowmodoro => 'flowmodoro',
       },
     );
+    _entryNote = null;
   }
 
   Future<void> _stopTracker() async {

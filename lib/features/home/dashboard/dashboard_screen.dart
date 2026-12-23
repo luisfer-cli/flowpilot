@@ -52,6 +52,7 @@ class DashboardScreen extends ConsumerWidget {
     final eventsAsync = ref.watch(_dashboardEventsProvider(today));
     final sessionsAsync = ref.watch(_dashboardSessionsProvider(today));
     final habitsAsync = ref.watch(_dashboardHabitsProvider(today));
+    final runningEntryAsync = ref.watch(runningTimeEntryProvider);
     final tasks = tasksAsync.valueOrNull ?? const <Task>[];
     final sessions = sessionsAsync.valueOrNull ?? const <PomodoroSession>[];
     final nextEvent = eventsAsync.valueOrNull
@@ -72,6 +73,7 @@ class DashboardScreen extends ConsumerWidget {
               .where((task) => task.status != kStatusCompleted)
               .map((task) => task.title)
               .toList(),
+          timerRunning: runningEntryAsync.valueOrNull != null,
         );
       });
     }

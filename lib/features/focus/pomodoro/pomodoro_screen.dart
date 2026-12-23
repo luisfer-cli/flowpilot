@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,17 +37,94 @@ class PomodoroView extends ConsumerStatefulWidget {
 
 class _PomodoroViewState extends ConsumerState<PomodoroView> {
   bool _showConfig = false;
+  final _sessionNote = TextEditingController();
+  List<({String text, String? categoryId})> _savedComments = [];
 
   @override
   void initState() {
     super.initState();
     setWakelock(true);
+    _loadSavedComments();
   }
 
   @override
   void dispose() {
+    _sessionNote.dispose();
     setWakelock(false);
     super.dispose();
+  }
+
+  Future<void> _loadSavedComments() async {
+    final raw = await ref
+        .read(databaseProvider)
+        .getSetting('pomodoro_saved_comments');
+    if (!mounted || raw == null) return;
+    try {
+      final values = (jsonDecode(raw) as List).map((value) {
+        if (value is String) return (text: value, categoryId: null);
+        if (value is Map) {
+          final text = value['text'];
+          if (text is String) {
+            return (text: text, categoryId: value['categoryId'] as String?);
+          }
+        }
+        return null;
+      }).whereType<({String text, String? categoryId})>();
+      setState(() {
+        _savedComments = [
+          for (final comment in values)
+            if (comment.text.trim().isNotEmpty) comment,
+        ];
+      });
+    } on Object {
+      // Ignore malformed comment preferences.
+    }
+  }
+
+  Future<void> _saveComments() async {
+    await ref
+        .read(databaseProvider)
+        .setSetting(
+          'pomodoro_saved_comments',
+          jsonEncode([
+            for (final comment in _savedComments)
+              {'text': comment.text, 'categoryId': comment.categoryId},
+          ]),
+        );
+  }
+
+  Future<void> _saveCurrentComment(String? categoryId) async {
+    final comment = _sessionNote.text.trim();
+    if (comment.isEmpty) return;
+    setState(() {
+      _savedComments = [
+        (text: comment, categoryId: categoryId),
+        ..._savedComments.where(
+          (saved) => saved.text != comment || saved.categoryId != categoryId,
+        ),
+      ];
+    });
+    await _saveComments();
+  }
+
+  Future<void> _deleteComment(
+    ({String text, String? categoryId}) comment,
+  ) async {
+    setState(() => _savedComments.remove(comment));
+    await _saveComments();
+  }
+
+  void _selectComment(
+    ({String text, String? categoryId}) comment,
+    PomodoroController controller,
+  ) {
+    final categories =
+        ref.read(globalCategoriesProvider).valueOrNull ?? const <Category>[];
+    final categoryId = categories.any((item) => item.id == comment.categoryId)
+        ? comment.categoryId
+        : null;
+    setState(() => _sessionNote.text = comment.text);
+    controller.setCategory(categoryId);
   }
 
   @override
@@ -129,11 +208,19 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
           ),
         ),
         const SizedBox(height: 12),
-        _TimerCard(state: state, controller: controller),
+        _TimerCard(
+          state: state,
+          controller: controller,
+          note: _sessionNote.text.trim().isEmpty
+              ? null
+              : _sessionNote.text.trim(),
+        ),
         const SizedBox(height: 16),
-        _TaskSelector(state: state, controller: controller),
-        const SizedBox(height: 8),
         _CategorySelector(state: state, controller: controller),
+        const SizedBox(height: 8),
+        _buildSessionComments(state.isRunning, state.categoryId, controller),
+        const SizedBox(height: 8),
+        _TaskSelector(state: state, controller: controller),
         if (_showConfig) ...[
           const SizedBox(height: 16),
           _ConfigCard(controller: controller),
@@ -149,6 +236,80 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
     );
   }
 
+  Widget _buildSessionComments(
+    bool isRunning,
+    String? categoryId,
+    PomodoroController controller,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final categories =
+        ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _sessionNote,
+          enabled: !isRunning,
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: 'Comentario de la sesión',
+            hintText: '¿En qué vas a trabajar?',
+            prefixIcon: const Icon(Icons.edit_note_outlined),
+            suffixIcon: IconButton(
+              tooltip: 'Guardar configuración para reutilizar',
+              onPressed: isRunning || _sessionNote.text.trim().isEmpty
+                  ? null
+                  : () => _saveCurrentComment(categoryId),
+              icon: const Icon(Icons.bookmark_add_outlined),
+            ),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.bookmarks_outlined),
+            title: const Text('Configuraciones reutilizables'),
+            subtitle: Text(
+              _savedComments.isEmpty
+                  ? 'Guarda comentario y categoría para iniciar rápido'
+                  : '${_savedComments.length} guardado(s)',
+            ),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              if (_savedComments.isEmpty)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Aún no guardaste configuraciones.'),
+                )
+              else
+                for (final comment in _savedComments)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(comment.text),
+                    subtitle: Text(
+                      categories
+                              .where((item) => item.id == comment.categoryId)
+                              .firstOrNull
+                              ?.name ??
+                          'Sin categoría',
+                    ),
+                    onTap: isRunning
+                        ? null
+                        : () => _selectComment(comment, controller),
+                    trailing: IconButton(
+                      tooltip: 'Eliminar configuración',
+                      icon: Icon(Icons.delete_outline, color: scheme.error),
+                      onPressed: () => _deleteComment(comment),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   void _openFullscreen(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -160,10 +321,11 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
 }
 
 class _TimerCard extends StatelessWidget {
-  const _TimerCard({required this.state, required this.controller});
+  const _TimerCard({required this.state, required this.controller, this.note});
 
   final PomodoroState state;
   final PomodoroController controller;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -266,7 +428,10 @@ class _TimerCard extends StatelessWidget {
                 if (!state.isRunning &&
                     state.timeLeftSeconds < state.totalSeconds) ...[
                   FilledButton.icon(
-                    onPressed: controller.resume,
+                    onPressed: () {
+                      controller.setEntryNote(note);
+                      controller.resume();
+                    },
                     icon: const Icon(Icons.play_arrow),
                     label: const Text('Continuar'),
                   ),
@@ -288,7 +453,10 @@ class _TimerCard extends StatelessWidget {
                   ),
                 ] else ...[
                   FilledButton.icon(
-                    onPressed: controller.start,
+                    onPressed: () {
+                      controller.setEntryNote(note);
+                      controller.start();
+                    },
                     icon: const Icon(Icons.play_arrow),
                     label: const Text('Iniciar'),
                   ),

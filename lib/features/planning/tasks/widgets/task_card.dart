@@ -102,78 +102,65 @@ class TaskCard extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: AppSpace.xxs),
-                    Row(
-                      children: [
-                        if (!done)
-                          Expanded(
-                            child: TextButton.icon(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 44),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                              ),
-                              onPressed: () async {
-                                final mode = await ref
-                                    .read(preferredFocusModeProvider.notifier)
-                                    .resolve();
-                                final controller = ref.read(
-                                  pomodoroControllerProvider.notifier,
-                                );
-                                controller.setMode(mode);
-                                controller.setTask(task.id);
-                                controller.setCategory(task.categoryId);
-                                controller.start();
-                                if (context.mounted) context.go('/pomodoro');
-                              },
-                              icon: const Icon(
-                                Icons.play_arrow_rounded,
-                                size: 18,
-                              ),
-                              label: const Text(
-                                'Iniciar foco',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        if (done) const Spacer(),
-                        PopupMenuButton<String>(
-                          tooltip: 'Más acciones',
-                          icon: const Icon(Icons.more_horiz),
-                          onSelected: (action) =>
-                              _runAction(context, ref, action),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'duplicate',
-                              child: ListTile(
-                                leading: Icon(Icons.copy_outlined),
-                                title: Text('Duplicar'),
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'tomorrow',
-                              child: ListTile(
-                                leading: Icon(Icons.event_repeat_outlined),
-                                title: Text('Posponer a mañana'),
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'archive',
-                              child: ListTile(
-                                leading: Icon(Icons.archive_outlined),
-                                title: Text('Archivar'),
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
                   ],
                 ),
+              ),
+              const SizedBox(width: 4),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PopupMenuButton<String>(
+                    tooltip: 'Más acciones',
+                    iconSize: 16,
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.more_horiz),
+                    onSelected: (action) => _runAction(context, ref, action),
+                    itemBuilder: (_) => [
+                      if (!done)
+                        const PopupMenuItem(
+                          value: 'start_focus',
+                          child: ListTile(
+                            leading: Icon(Icons.play_arrow_rounded),
+                            title: Text('Iniciar enfoque'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      if (!done)
+                        const PopupMenuItem(
+                          value: 'configure_focus',
+                          child: ListTile(
+                            leading: Icon(Icons.tune),
+                            title: Text('Configurar sesión'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      const PopupMenuItem(
+                        value: 'duplicate',
+                        child: ListTile(
+                          leading: Icon(Icons.copy_outlined),
+                          title: Text('Duplicar'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'tomorrow',
+                        child: ListTile(
+                          leading: Icon(Icons.event_repeat_outlined),
+                          title: Text('Posponer a mañana'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'archive',
+                        child: ListTile(
+                          leading: Icon(Icons.archive_outlined),
+                          title: Text('Archivar'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
@@ -189,6 +176,25 @@ class TaskCard extends ConsumerWidget {
   ) async {
     final repository = ref.read(taskRepositoryProvider);
     switch (action) {
+      case 'start_focus':
+        final mode = await ref
+            .read(preferredFocusModeProvider.notifier)
+            .resolve();
+        final controller = ref.read(pomodoroControllerProvider.notifier);
+        controller.setMode(mode);
+        controller.setTask(task.id);
+        controller.setCategory(task.categoryId);
+        controller.start();
+        if (context.mounted) context.go('/pomodoro');
+      case 'configure_focus':
+        final mode = await ref
+            .read(preferredFocusModeProvider.notifier)
+            .resolve();
+        final controller = ref.read(pomodoroControllerProvider.notifier);
+        controller.setMode(mode);
+        controller.setTask(task.id);
+        controller.setCategory(task.categoryId);
+        if (context.mounted) context.go('/pomodoro');
       case 'duplicate':
         final id = await repository.duplicate(task.id);
         if (context.mounted) goToTaskEdit(context, id: id);

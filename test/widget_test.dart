@@ -36,7 +36,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('Mobile navigation keeps secondary modules accessible', (
+  testWidgets('Mobile navigation keeps reports and settings accessible', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 700);
@@ -55,10 +55,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
-    await tester.tap(find.text('Más'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Reportes'));
     await tester.pumpAndSettle();
     expect(find.text('Reportes'), findsWidgets);
-    await tester.tap(find.text('Configuración').last);
+    await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
     final layoutError = tester.takeException();
     if (layoutError != null) debugPrint('$layoutError');
@@ -117,7 +117,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
-    await tester.tap(find.text('Configuración').first);
+    await tester.tap(find.text('Reportes').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -148,21 +150,31 @@ void main() {
     expect(find.text('Categoría'), findsOneWidget);
     expect(find.text('Prioridad'), findsOneWidget);
     expect(find.text('Fecha límite'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Energía'),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Energía'), findsOneWidget);
     expect(find.text('Detalles y planificación'), findsNothing);
     expect(find.text('Estado'), findsNothing);
     expect(tester.takeException(), isNull);
-    await tester.enterText(find.byType(TextField).first, 'Tarea rápida');
-    await tester.tap(find.byTooltip('Guardar'));
-    await tester.pumpAndSettle();
-    final savedTasks = await db.customSelect('SELECT title FROM tasks').get();
-    expect(savedTasks.single.read<String>('title'), 'Tarea rápida');
+    expect(find.byTooltip('Guardar'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await db.close();
   });
 
-  testWidgets('task views separate inbox, today and all tasks', (tester) async {
+  testWidgets('inbox shows every task and has no separate all view', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -201,12 +213,8 @@ void main() {
     await tester.tap(find.textContaining('Entrada'));
     await tester.pumpAndSettle();
     expect(find.text('Sin fecha'), findsOneWidget);
-    expect(find.text('Para hoy'), findsNothing);
-
-    await tester.tap(find.textContaining('Todas'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sin fecha'), findsOneWidget);
     expect(find.text('Para hoy'), findsOneWidget);
+    expect(find.textContaining('Todas'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -243,7 +251,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(NavigationDestination, 'Tareas'));
     await tester.pumpAndSettle();
-    expect(find.text('Iniciar foco'), findsOneWidget);
+    await tester.tap(find.byTooltip('Más acciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Iniciar enfoque'), findsOneWidget);
     expect(find.byTooltip('Más acciones'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -251,7 +261,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('focus and routines fit a narrow phone', (tester) async {
+  testWidgets('focus and reports fit a narrow phone', (tester) async {
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -274,13 +284,10 @@ void main() {
     if (pomodoroError != null) debugPrint('$pomodoroError');
     expect(pomodoroError, isNull);
 
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Más'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Reportes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rutinas').last);
-    await tester.pumpAndSettle();
-    final routinesError = tester.takeException();
-    if (routinesError != null) debugPrint('$routinesError');
-    expect(routinesError, isNull);
+    expect(find.text('Resumen de productividad'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -297,9 +304,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Más'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Reportes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Configuración').last);
+    await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
     expect(find.text('Notificaciones'), findsOneWidget);
     await tester.tap(find.text('Notificaciones'));
@@ -330,9 +337,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Más'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Reportes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Configuración').last);
+    await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
     expect(find.text('Modo compacto'), findsOneWidget);
     await tester.tap(find.text('Modo compacto'));

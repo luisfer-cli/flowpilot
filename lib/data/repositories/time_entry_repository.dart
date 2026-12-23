@@ -30,6 +30,7 @@ class TimeEntryRepository {
     String? projectId,
     String? categoryId,
     String source = 'manual',
+    String? note,
   }) async {
     final current =
         await (_db.select(_db.timeEntries)
@@ -48,6 +49,7 @@ class TimeEntryRepository {
             projectId: Value(projectId),
             categoryId: Value(categoryId),
             source: Value(source),
+            note: Value(note),
           ),
         );
     return id;

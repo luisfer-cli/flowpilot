@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/providers.dart';
+import '../../core/services/periodic_export_service.dart';
 import '../../core/utils/time_utils.dart';
 import '../../core/constants.dart';
 import '../../data/local/database.dart';
@@ -323,6 +324,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(Icons.archive_outlined),
                   title: const Text('Backup completo (JSON)'),
                   onTap: () => _exportBackup(context, ref),
+                ),
+                const Divider(indent: 16, endIndent: 16),
+                FutureBuilder<String?>(
+                  future: ref
+                      .read(databaseProvider)
+                      .getSetting('periodic_export_days'),
+                  builder: (context, snapshot) {
+                    final days = int.tryParse(snapshot.data ?? '') ?? 0;
+                    return ListTile(
+                      leading: const Icon(Icons.autorenew),
+                      title: const Text('Exportación automática'),
+                      subtitle: const Text(
+                        'Guarda un backup JSON y registros CSV mientras FlowPilot está abierto',
+                      ),
+                      trailing: DropdownButton<int>(
+                        value: days,
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(value: 0, child: Text('No')),
+                          DropdownMenuItem(value: 7, child: Text('7 días')),
+                          DropdownMenuItem(value: 30, child: Text('30 días')),
+                        ],
+                        onChanged:
+                            snapshot.connectionState != ConnectionState.done
+                            ? null
+                            : (value) async {
+                                if (value == null) return;
+                                await ref
+                                    .read(databaseProvider)
+                                    .setSetting(
+                                      'periodic_export_days',
+                                      value.toString(),
+                                    );
+                                if (value == 0) {
+                                  PeriodicExportService.instance.stop();
+                                  await ref
+                                      .read(databaseProvider)
+                                      .setSetting(
+                                        'periodic_export_last_at',
+                                        null,
+                                      );
+                                } else {
+                                  await PeriodicExportService.instance.start(
+                                    ref.read(databaseProvider),
+                                  );
+                                }
+                                if (context.mounted) setState(() {});
+                              },
+                      ),
+                    );
+                  },
                 ),
                 const Divider(indent: 16, endIndent: 16),
                 ListTile(

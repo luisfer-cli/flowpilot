@@ -315,12 +315,15 @@ class _CategoryBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final entries = values.entries.take(6).toList();
     final maxValue = entries.map((e) => e.value).fold<int>(0, math.max);
+    final total = values.values.fold<int>(0, (sum, value) => sum + value);
     return Column(
       children: [
         for (var i = 0; i < entries.length; i++) ...[
           _BarRow(
             label: entries[i].key,
-            value: _hours(entries[i].value),
+            value:
+                '${_hours(entries[i].value)} · '
+                '${total == 0 ? 0 : (entries[i].value * 100 / total).round()}%',
             fraction: maxValue == 0 ? 0 : entries[i].value / maxValue,
             color: colors.palette[i % colors.palette.length],
           ),
@@ -930,12 +933,16 @@ class _HeroPill extends StatelessWidget {
           children: [
             Icon(icon, size: 15, color: colors.onPrimary),
             const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: colors.onPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.onPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

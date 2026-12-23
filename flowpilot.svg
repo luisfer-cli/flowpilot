@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>FlowPilot</title>
+<rect width="512" height="512" rx="112" fill="#142437"/>
+<path d="M112 151 Q112 139 124 139 H391 L327 203 H207 L171 239 H291 L231 299 H171 V369 H112 Z" fill="#F1F5F9"/>
+<path d="M257 323 L397 183 L365 323 L321 298 L257 323Z" fill="#43D9C1"/>
+</svg>

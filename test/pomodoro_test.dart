@@ -87,6 +87,22 @@ void main() {
     controller.dispose();
   });
 
+  test('tracker start comment is saved with the time entry', () async {
+    final timeRepo = TimeEntryRepository(db);
+    final controller = PomodoroController(repo: repo, timeRepo: timeRepo);
+    await Future<void>.delayed(Duration.zero);
+
+    controller.setMode(FocusMode.free);
+    controller.setEntryNote('Repasar capítulo 3');
+    controller.start();
+    await Future<void>.delayed(Duration.zero);
+
+    final running = await timeRepo.watchRunning().first;
+    expect(running?.note, 'Repasar capítulo 3');
+    await controller.stop();
+    controller.dispose();
+  });
+
   test('deep work mode is a timed focus session', () async {
     final controller = PomodoroController(repo: repo);
     await Future<void>.delayed(Duration.zero);

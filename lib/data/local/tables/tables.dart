@@ -67,6 +67,7 @@ class Contexts extends Table {
 class Categories extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
+  TextColumn get icon => text().nullable()();
   IntColumn get color => integer().withDefault(const Constant(0x8E9AAF))();
 }
 

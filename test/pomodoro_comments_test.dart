@@ -1,0 +1,81 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:flowpilot/app/providers.dart';
+import 'package:flowpilot/data/local/database.dart';
+import 'package:flowpilot/features/focus/pomodoro/pomodoro_screen.dart';
+import 'package:flowpilot/features/focus/pomodoro/pomodoro_timer.dart';
+
+void main() {
+  testWidgets('Pomodoro comments can be saved, reused, and tracked', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db
+        .into(db.categories)
+        .insert(CategoriesCompanion.insert(id: 'work', name: 'Trabajo'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: Scaffold(body: PomodoroView())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Actividad'),
+      160,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    final categoryDropdown = find.byType(DropdownButtonFormField<String?>).last;
+    await tester.tap(categoryDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trabajo').last);
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Comentario de la sesión'),
+      160,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    final commentField = find.byType(TextField).first;
+    await tester.enterText(commentField, 'Repasar capítulo 3');
+    await tester.tap(find.byTooltip('Guardar configuración para reutilizar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Configuraciones reutilizables'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Repasar capítulo 3'), findsOneWidget);
+    await tester.tap(find.text('Repasar capítulo 3'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(commentField).controller?.text,
+      'Repasar capítulo 3',
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PomodoroView)),
+    );
+    expect(container.read(pomodoroControllerProvider).categoryId, 'work');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+}

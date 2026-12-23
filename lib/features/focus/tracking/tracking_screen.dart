@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,10 +22,12 @@ class TrackingView extends ConsumerStatefulWidget {
 
 class _TrackingViewState extends ConsumerState<TrackingView> {
   Timer? _ticker;
+  List<String> _quickCategoryOrder = [];
 
   @override
   void initState() {
     super.initState();
+    _loadQuickCategoryOrder();
     _ticker = Timer.periodic(
       const Duration(seconds: 1),
       (_) => setState(() {}),
@@ -38,7 +42,7 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
 
   @override
   Widget build(BuildContext context) {
-    final runningAsync = ref.watch(runningEntryProvider);
+    final runningAsync = ref.watch(runningTimeEntryProvider);
     final entriesAsync = ref.watch(recentEntriesProvider);
     final categoryGoalsAsync = ref.watch(categoryTimeGoalsProvider);
     final theme = Theme.of(context);
@@ -133,6 +137,36 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
             );
           },
         ),
+        const SizedBox(height: 12),
+        SectionHeader(
+          'Iniciar actividad',
+          trailing: IconButton(
+            tooltip: 'Ordenar accesos rápidos',
+            icon: const Icon(Icons.reorder),
+            onPressed: () => _reorderQuickCategories(
+              ref.read(globalCategoriesProvider).valueOrNull ??
+                  const <Category>[],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final category in _orderedCategories(
+              ref.watch(globalCategoriesProvider).valueOrNull ??
+                  const <Category>[],
+            ))
+              ActionChip(
+                avatar: const Icon(Icons.play_arrow_rounded, size: 18),
+                label: Text(category.name),
+                onPressed: runningAsync.valueOrNull == null
+                    ? () => _startQuickActivity(category.id)
+                    : null,
+              ),
+          ],
+        ),
         const SizedBox(height: 20),
         SectionHeader('Añadir tiempo manual'),
         const SizedBox(height: 8),
@@ -196,6 +230,76 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
     );
   }
 
+  Future<void> _loadQuickCategoryOrder() async {
+    final saved = await ref
+        .read(databaseProvider)
+        .getSetting('quick_category_order');
+    if (!mounted || saved == null) return;
+    try {
+      setState(
+        () => _quickCategoryOrder = (jsonDecode(saved) as List).cast<String>(),
+      );
+    } on Object {
+      // Ignore stale or malformed shortcut preferences.
+    }
+  }
+
+  List<Category> _orderedCategories(List<Category> categories) {
+    final byId = {for (final category in categories) category.id: category};
+    return [
+      for (final id in _quickCategoryOrder)
+        if (byId.containsKey(id)) byId.remove(id)!,
+      ...byId.values,
+    ];
+  }
+
+  Future<void> _reorderQuickCategories(List<Category> categories) async {
+    final ordered = _orderedCategories(categories);
+    if (ordered.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SafeArea(
+          child: SizedBox(
+            height: 420,
+            child: ReorderableListView(
+              padding: const EdgeInsets.all(16),
+              header: const ListTile(
+                title: Text('Ordenar accesos rápidos'),
+                subtitle: Text('Arrastra para cambiar el orden'),
+              ),
+              onReorderItem: (oldIndex, newIndex) {
+                setSheetState(() {
+                  final item = ordered.removeAt(oldIndex);
+                  ordered.insert(newIndex, item);
+                  _quickCategoryOrder = ordered
+                      .map((category) => category.id)
+                      .toList();
+                });
+                setState(() {});
+                ref
+                    .read(databaseProvider)
+                    .setSetting(
+                      'quick_category_order',
+                      jsonEncode(_quickCategoryOrder),
+                    );
+              },
+              children: [
+                for (final category in ordered)
+                  ListTile(
+                    key: ValueKey(category.id),
+                    leading: const Icon(Icons.drag_handle),
+                    title: Text(category.name),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   String _formatElapsed(Duration d) {
     final h = d.inHours.toString().padLeft(2, '0');
     final m = (d.inMinutes % 60).toString().padLeft(2, '0');
@@ -205,9 +309,22 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
 
   Future<void> _startTimer() async {
     final tasks = await ref.read(taskRepositoryProvider).watchActive().first;
+    final entries = await ref
+        .read(timeEntryRepositoryProvider)
+        .watchAll(limit: 50)
+        .first;
     if (!mounted) return;
+    final suggestions = entries
+        .map((entry) => entry.note?.trim())
+        .whereType<String>()
+        .where((note) => note.isNotEmpty)
+        .toSet()
+        .take(8)
+        .toList();
     final selected =
-        await showModalBottomSheet<({String taskId, String? categoryId})>(
+        await showModalBottomSheet<
+          ({String taskId, String? categoryId, String? note})
+        >(
           context: context,
           builder: (context) => SafeArea(
             child: tasks.isEmpty
@@ -215,7 +332,7 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
                     padding: EdgeInsets.all(24),
                     child: Text('No hay tareas activas'),
                   )
-                : _StartTrackingSheet(tasks: tasks),
+                : _StartTrackingSheet(tasks: tasks, suggestions: suggestions),
           ),
         );
     if (selected == null) return;
@@ -223,6 +340,15 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
     controller.setMode(FocusMode.free);
     controller.setTask(selected.taskId);
     controller.setCategory(selected.categoryId);
+    controller.setEntryNote(selected.note);
+    controller.start();
+  }
+
+  void _startQuickActivity(String categoryId) {
+    final controller = ref.read(pomodoroControllerProvider.notifier);
+    controller.setMode(FocusMode.free);
+    controller.setTask(null);
+    controller.setCategory(categoryId);
     controller.start();
   }
 
@@ -471,8 +597,9 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
 }
 
 class _StartTrackingSheet extends ConsumerStatefulWidget {
-  const _StartTrackingSheet({required this.tasks});
+  const _StartTrackingSheet({required this.tasks, required this.suggestions});
   final List<Task> tasks;
+  final List<String> suggestions;
 
   @override
   ConsumerState<_StartTrackingSheet> createState() =>
@@ -553,7 +680,14 @@ class _CategoryTimeGoalTile extends ConsumerWidget {
 }
 
 class _StartTrackingSheetState extends ConsumerState<_StartTrackingSheet> {
+  final _note = TextEditingController();
   String? _categoryId;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -579,6 +713,32 @@ class _StartTrackingSheetState extends ConsumerState<_StartTrackingSheet> {
             onChanged: (value) => setState(() => _categoryId = value),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            controller: _note,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Comentario',
+              hintText: '¿En qué vas a trabajar?',
+              prefixIcon: Icon(Icons.edit_note_outlined),
+            ),
+          ),
+        ),
+        if (widget.suggestions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 6,
+              children: [
+                for (final suggestion in widget.suggestions)
+                  ActionChip(
+                    label: Text(suggestion),
+                    onPressed: () => setState(() => _note.text = suggestion),
+                  ),
+              ],
+            ),
+          ),
         for (final task in widget.tasks)
           ListTile(
             leading: const Icon(Icons.task_alt),
@@ -587,9 +747,11 @@ class _StartTrackingSheetState extends ConsumerState<_StartTrackingSheet> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            onTap: () =>
-                Navigator.of(context)
-                    .pop((taskId: task.id, categoryId: _categoryId)),
+            onTap: () => Navigator.of(context).pop((
+              taskId: task.id,
+              categoryId: _categoryId,
+              note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            )),
           ),
       ],
     );
@@ -603,6 +765,13 @@ class _EntryTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final recentNotes =
+        (ref.watch(recentEntriesProvider).valueOrNull ?? const <TimeEntry>[])
+            .where((item) => item.note?.trim().isNotEmpty ?? false)
+            .map((item) => item.note!.trim())
+            .toSet()
+            .take(8)
+            .toList();
     final categoryName = entry.categoryId == null
         ? null
         : ref
@@ -631,20 +800,96 @@ class _EntryTile extends ConsumerWidget {
         subtitle: Text(
           '${formatDate(entry.start)} · ${formatTimeOfDay(entry.start)}–${entry.end == null ? '…' : formatTimeOfDay(entry.end!)}',
         ),
-        trailing: Text(
-          duration == null ? '—' : formatMinutes(duration),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (entry.note?.isNotEmpty ?? false)
+              const Icon(Icons.sticky_note_2_outlined, size: 17),
+            Text(
+              duration == null ? '—' : formatMinutes(duration),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            IconButton(
+              tooltip: entry.note?.isNotEmpty == true
+                  ? 'Editar comentario'
+                  : 'Añadir comentario',
+              icon: const Icon(Icons.edit_note_outlined),
+              onPressed: () => _editNote(context, ref, recentNotes),
+            ),
+          ],
         ),
       ),
     );
   }
-}
 
-final runningEntryProvider = StreamProvider<TimeEntry?>(
-  (ref) => ref.watch(timeEntryRepositoryProvider).watchRunning(),
-);
+  Future<void> _editNote(
+    BuildContext context,
+    WidgetRef ref,
+    List<String> suggestions,
+  ) async {
+    final controller = TextEditingController(text: entry.note ?? '');
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Comentario del registro'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: '¿En qué trabajaste?',
+              ),
+            ),
+            if (suggestions.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Recientes',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final suggestion in suggestions)
+                    ActionChip(
+                      label: Text(suggestion),
+                      onPressed: () => controller.text = suggestion,
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await ref
+                  .read(timeEntryRepositoryProvider)
+                  .updateEntry(
+                    entry.id,
+                    TimeEntriesCompanion(note: Value(controller.text.trim())),
+                  );
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+  }
+}
 
 final recentEntriesProvider = StreamProvider<List<TimeEntry>>(
   (ref) => ref.watch(timeEntryRepositoryProvider).watchAll(limit: 50),

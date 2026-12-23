@@ -45,12 +45,16 @@ part 'database.g.dart';
   ],
 )
 class FlowPilotDatabase extends _$FlowPilotDatabase {
+  static String? _databaseFilePath;
+
   FlowPilotDatabase(super.e);
 
   FlowPilotDatabase.overridden() : super(_openOverride());
 
+  static String? get databaseFilePath => _databaseFilePath;
+
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -108,6 +112,9 @@ class FlowPilotDatabase extends _$FlowPilotDatabase {
         await m.addColumn(goals, goals.categoryId);
         await m.addColumn(goals, goals.period);
       }
+      if (from < 9) {
+        await m.addColumn(categories, categories.icon);
+      }
     },
   );
 
@@ -127,6 +134,7 @@ class FlowPilotDatabase extends _$FlowPilotDatabase {
         await dbFolder.create(recursive: true);
       }
       final file = File(p.join(dbFolder.path, 'flowpilot.sqlite'));
+      _databaseFilePath = file.path;
       return NativeDatabase.createInBackground(file);
     });
   }

@@ -74,6 +74,10 @@ final timeEntryRepositoryProvider = Provider<TimeEntryRepository>(
   (ref) => TimeEntryRepository(ref.watch(databaseProvider)),
 );
 
+final runningTimeEntryProvider = StreamProvider<TimeEntry?>(
+  (ref) => ref.watch(timeEntryRepositoryProvider).watchRunning(),
+);
+
 final calendarRepositoryProvider = Provider<CalendarRepository>(
   (ref) => CalendarRepository(ref.watch(databaseProvider)),
 );
