@@ -38,6 +38,18 @@ Pushes to `main` or `master` that include application changes build and publish
 a release automatically. Documentation-only changes do not trigger an APK
 release.
 
+### Android timer notifications
+
+Allow FlowPilot notifications in Android and keep notifications enabled in
+FlowPilot settings. An active Pomodoro, focus session, break, or time tracker
+shows a silent timer notification. Its actions bring FlowPilot to the foreground
+and pause, resume, or stop the timer. Ending Flowmodoro focus starts its earned
+break. Pomodoro and break completions use a separate alert channel.
+
+For timely alerts while Android is idle, grant FlowPilot **Alarms & reminders**
+access in Android settings if available. Without it, Android may delay scheduled
+alerts while the app is suspended. Force-stopping FlowPilot can prevent delivery.
+
 ## Development
 
 ### Requirements

@@ -55,38 +55,42 @@ class TimeEntryRepository {
     return id;
   }
 
-  Future<void> stopTimer(String entryId) async {
-    final entry = await (_db.select(
-      _db.timeEntries,
-    )..where((t) => t.id.equals(entryId))).getSingle();
-    if (entry.end != null) return;
-    final end = DateTime.now();
-    final minutes = end.difference(entry.start).inMinutes;
-    await (_db.update(
-      _db.timeEntries,
-    )..where((t) => t.id.equals(entryId))).write(
-      TimeEntriesCompanion(
-        end: Value(end),
-        durationMinutes: Value(minutes < 1 ? 1 : minutes),
-      ),
-    );
-    if (entry.taskId != null) {
-      final task = await (_db.select(
-        _db.tasks,
-      )..where((t) => t.id.equals(entry.taskId!))).getSingleOrNull();
-      if (task != null) {
+  Future<void> stopTimer(String entryId, {DateTime? endAt}) =>
+      _db.transaction(() async {
+        final entry = await (_db.select(
+          _db.timeEntries,
+        )..where((t) => t.id.equals(entryId))).getSingleOrNull();
+        if (entry == null || entry.end != null) return;
+        final requestedEnd = endAt ?? DateTime.now();
+        final end = requestedEnd.isBefore(entry.start)
+            ? entry.start
+            : requestedEnd;
+        final minutes = end.difference(entry.start).inMinutes;
         await (_db.update(
-          _db.tasks,
-        )..where((t) => t.id.equals(entry.taskId!))).write(
-          TasksCompanion(
-            actualMinutes: Value(
-              task.actualMinutes + (minutes < 1 ? 1 : minutes),
-            ),
+          _db.timeEntries,
+        )..where((t) => t.id.equals(entryId))).write(
+          TimeEntriesCompanion(
+            end: Value(end),
+            durationMinutes: Value(minutes < 1 ? 1 : minutes),
           ),
         );
-      }
-    }
-  }
+        if (entry.taskId != null) {
+          final task = await (_db.select(
+            _db.tasks,
+          )..where((t) => t.id.equals(entry.taskId!))).getSingleOrNull();
+          if (task != null) {
+            await (_db.update(
+              _db.tasks,
+            )..where((t) => t.id.equals(entry.taskId!))).write(
+              TasksCompanion(
+                actualMinutes: Value(
+                  task.actualMinutes + (minutes < 1 ? 1 : minutes),
+                ),
+              ),
+            );
+          }
+        }
+      });
 
   Future<void> addManual({
     required DateTime start,

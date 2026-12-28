@@ -23,6 +23,8 @@ int flowmodoroBreakMinutes(Duration work) =>
 
 enum PomodoroPhase { focus, shortBreak, longBreak }
 
+typedef FocusTimerRun = ({String id, DateTime startedAt, DateTime? deadline});
+
 class PomodoroConfig {
   const PomodoroConfig({
     this.focusMinutes = 25,
@@ -73,6 +75,7 @@ class PomodoroState {
     this.mode = FocusMode.pomodoro,
     this.elapsedSeconds = 0,
     this.phaseTotalSeconds = 25 * 60,
+    this.run,
   });
 
   final PomodoroPhase phase;
@@ -84,6 +87,7 @@ class PomodoroState {
   final FocusMode mode;
   final int elapsedSeconds;
   final int phaseTotalSeconds;
+  final FocusTimerRun? run;
 
   int get totalSeconds => phaseTotalSeconds;
 
@@ -99,6 +103,8 @@ class PomodoroState {
     FocusMode? mode,
     int? elapsedSeconds,
     int? phaseTotalSeconds,
+    FocusTimerRun? run,
+    bool clearRun = false,
   }) {
     return PomodoroState(
       phase: phase ?? this.phase,
@@ -110,23 +116,29 @@ class PomodoroState {
       mode: mode ?? this.mode,
       elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
       phaseTotalSeconds: phaseTotalSeconds ?? this.phaseTotalSeconds,
+      run: clearRun ? null : run ?? this.run,
     );
   }
 }
 
 class PomodoroController extends StateNotifier<PomodoroState> {
-  PomodoroController({required this.repo, this.timeRepo})
-    : super(const PomodoroState()) {
+  PomodoroController({
+    required this.repo,
+    this.timeRepo,
+    this.now = DateTime.now,
+  }) : super(const PomodoroState()) {
     _loadConfig();
   }
 
   final PomodoroRepository repo;
   final TimeEntryRepository? timeRepo;
+  final DateTime Function() now;
   Timer? _ticker;
   PomodoroConfig _config = const PomodoroConfig();
   String? _sessionId;
   DateTime? _sessionStart;
-  String? _trackerEntryId;
+  Future<String>? _trackerEntry;
+  Future<void> _trackerClosed = Future<void>.value();
   String? _entryNote;
 
   /// Optional callback fired when a phase completes (focus or break).
@@ -137,23 +149,22 @@ class PomodoroController extends StateNotifier<PomodoroState> {
 
   Future<void> _loadConfig() async {
     _config = await PomodoroConfig.load();
-    if (!state.isRunning) {
-      state = state.copyWith(
-        timeLeftSeconds: _config.focusMinutes * 60,
-        phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
-      );
-    }
+    _refreshIdleDuration();
   }
 
   Future<void> updateConfig(PomodoroConfig config) async {
     _config = config;
+    _refreshIdleDuration();
     await config.save();
-    if (!state.isRunning) {
-      state = state.copyWith(
-        timeLeftSeconds: _config.focusMinutes * 60,
-        phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
-      );
-    }
+  }
+
+  void _refreshIdleDuration() {
+    if (!mounted || state.run != null) return;
+    final seconds = _phaseSeconds(state.phase);
+    state = state.copyWith(
+      timeLeftSeconds: seconds,
+      phaseTotalSeconds: seconds,
+    );
   }
 
   void setTask(String? taskId) {
@@ -161,13 +172,16 @@ class PomodoroController extends StateNotifier<PomodoroState> {
   }
 
   void setMode(FocusMode mode) {
-    if (state.isRunning) return;
+    if (state.isRunning || state.mode == mode) return;
+    _sessionId = null;
+    _sessionStart = null;
     state = state.copyWith(
       mode: mode,
       phase: PomodoroPhase.focus,
       timeLeftSeconds: _config.focusMinutes * 60,
       elapsedSeconds: 0,
       phaseTotalSeconds: mode.isTimed ? _config.focusMinutes * 60 : 0,
+      clearRun: true,
     );
   }
 
@@ -184,40 +198,56 @@ class PomodoroController extends StateNotifier<PomodoroState> {
 
   void start() {
     if (state.isRunning) return;
-    if (!state.mode.isTimed) {
-      if (state.phase != PomodoroPhase.focus) {
-        _beginPhase(PomodoroPhase.focus);
-      }
-    } else if (state.phase != PomodoroPhase.focus ||
-        state.timeLeftSeconds >= state.totalSeconds) {
+    if (state.run == null && state.phase == PomodoroPhase.focus) {
       _beginPhase(PomodoroPhase.focus);
     }
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    state = state.copyWith(isRunning: true);
-    if (state.phase == PomodoroPhase.focus) _startTracker();
+    resume();
   }
 
   void pause() {
-    _ticker?.cancel();
-    _ticker = null;
+    if (!state.isRunning) return;
+    refreshClock();
+    if (!state.isRunning) return;
+    _stopTicker();
     state = state.copyWith(isRunning: false);
-    _stopTracker();
+    unawaited(_stopTracker());
   }
 
   void resume() {
     if (state.isRunning) return;
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    state = state.copyWith(isRunning: true);
+    final startedAt = now();
+    final countsDown = state.mode.isTimed || state.phase != PomodoroPhase.focus;
+    state = state.copyWith(
+      isRunning: true,
+      run: (
+        id: generateId(),
+        startedAt: countsDown
+            ? startedAt
+            : startedAt.subtract(Duration(seconds: state.elapsedSeconds)),
+        deadline: countsDown
+            ? startedAt.add(Duration(seconds: state.timeLeftSeconds))
+            : null,
+      ),
+    );
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => refreshClock());
     if (state.phase == PomodoroPhase.focus) _startTracker();
+  }
+
+  void _stopTicker() {
+    _ticker?.cancel();
+    _ticker = null;
   }
 
   /// Stops the current focus session, saving it as interrupted/abandoned.
   Future<void> stop() async {
-    _ticker?.cancel();
-    _ticker = null;
-    _stopTracker();
+    final run = state.run;
+    if (state.isRunning && run?.deadline?.isAfter(now()) == false) {
+      refreshClock();
+      return;
+    }
+    _stopTicker();
+    final closed = _stopTracker();
+    if (state.isRunning && run != null && run.deadline == null) refreshClock();
     if (state.mode == FocusMode.flowmodoro &&
         state.phase == PomodoroPhase.focus &&
         state.elapsedSeconds > 0) {
@@ -227,112 +257,97 @@ class PomodoroController extends StateNotifier<PomodoroState> {
       _beginPhase(PomodoroPhase.shortBreak);
       state = state.copyWith(
         timeLeftSeconds: breakMinutes * 60,
-        isRunning: true,
         phaseTotalSeconds: breakMinutes * 60,
       );
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+      resume();
+      await closed;
       return;
     }
-    if (_sessionId != null && state.phase == PomodoroPhase.focus) {
-      final elapsed = DateTime.now().difference(_sessionStart!);
-      final abandoned = elapsed.inMinutes < (_config.focusMinutes / 2);
-      await repo.updateSession(
-        _sessionId!,
-        PomodoroSessionsCompanion(
-          end: Value(DateTime.now()),
-          completed: const Value(false),
-          interruptions: Value(1),
-          abandoned: Value(abandoned),
-        ),
-      );
-      _sessionId = null;
-    }
-    _sessionStart = null;
-    state = state.copyWith(
-      phase: PomodoroPhase.focus,
-      timeLeftSeconds: _config.focusMinutes * 60,
-      isRunning: false,
-      elapsedSeconds: 0,
-      phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
-    );
+    final interrupted = state.phase == PomodoroPhase.focus
+        ? _saveInterrupted()
+        : Future<void>.value();
+    _beginPhase(PomodoroPhase.focus, prepareSession: false);
+    await Future.wait([closed, interrupted]);
   }
 
   Future<void> discard() async {
-    _ticker?.cancel();
-    _ticker = null;
-    final entryId = _trackerEntryId;
-    _trackerEntryId = null;
-    if (entryId != null && timeRepo != null) {
-      await timeRepo!.delete(entryId);
-    }
-    _sessionId = null;
-    _sessionStart = null;
-    state = state.copyWith(
-      phase: PomodoroPhase.focus,
-      timeLeftSeconds: _config.focusMinutes * 60,
-      isRunning: false,
-      elapsedSeconds: 0,
-      phaseTotalSeconds: state.mode.isTimed ? _config.focusMinutes * 60 : 0,
-    );
+    _stopTicker();
+    final closed = _stopTracker(discard: true);
+    _beginPhase(PomodoroPhase.focus, prepareSession: false);
+    await closed;
   }
 
   /// Skips the current phase without saving a completed session.
   Future<void> skip() async {
-    await _stopTracker();
-    if (state.phase == PomodoroPhase.focus) {
-      await _saveInterrupted();
-    }
-    _sessionId = null;
-    _sessionStart = null;
-    _beginPhase(_nextPhaseAfter(PomodoroPhase.focus));
+    _stopTicker();
+    final closed = _stopTracker();
+    final interrupted = state.phase == PomodoroPhase.focus
+        ? _saveInterrupted()
+        : Future<void>.value();
+    _beginPhase(_nextPhaseAfter(state.phase));
+    await Future.wait([closed, interrupted]);
   }
 
   void resetCycle() {
     state = state.copyWith(cycleCount: 0);
   }
 
-  void _tick() {
-    if (!state.mode.isTimed && state.phase == PomodoroPhase.focus) {
-      state = state.copyWith(elapsedSeconds: state.elapsedSeconds + 1);
+  // A backgrounded app can miss Dart ticks. Derive the display from the
+  // same deadline that Android uses for the completion notification.
+  void refreshClock() {
+    final run = state.run;
+    if (!state.isRunning || run == null) return;
+    final deadline = run.deadline;
+    if (deadline == null) {
+      final elapsed = now().difference(run.startedAt).inSeconds;
+      if (elapsed > state.elapsedSeconds) {
+        state = state.copyWith(elapsedSeconds: elapsed);
+      }
       return;
     }
-    final left = state.timeLeftSeconds - 1;
-    if (left <= 0) {
-      _completePhase();
+    final remaining = deadline.difference(now());
+    if (remaining <= Duration.zero) {
+      _completePhase(deadline);
     } else {
-      state = state.copyWith(timeLeftSeconds: left);
+      final seconds =
+          (remaining.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+      if (seconds != state.timeLeftSeconds) {
+        state = state.copyWith(timeLeftSeconds: seconds);
+      }
     }
   }
 
-  Future<void> _completePhase() async {
-    _ticker?.cancel();
-    _ticker = null;
+  void _completePhase(DateTime deadline) {
+    _stopTicker();
+    unawaited(_stopTracker(endAt: deadline));
     final completed = state.phase;
-    await _stopTracker();
+    final next = _nextPhaseAfter(completed);
     if (completed == PomodoroPhase.focus) {
-      await _saveCompleted();
+      unawaited(_saveCompleted(deadline));
       state = state.copyWith(cycleCount: state.cycleCount + 1);
     }
     onPhaseComplete?.call(completed);
-    _beginPhase(_nextPhaseAfter(completed));
+    _beginPhase(next);
   }
 
-  void _beginPhase(PomodoroPhase phase) {
-    final seconds = switch (phase) {
-      PomodoroPhase.focus => _config.focusMinutes * 60,
-      PomodoroPhase.shortBreak => _config.shortBreakMinutes * 60,
-      PomodoroPhase.longBreak => _config.longBreakMinutes * 60,
-    };
-    _sessionStart = phase == PomodoroPhase.focus ? DateTime.now() : null;
-    _sessionId = phase == PomodoroPhase.focus ? generateId() : null;
+  int _phaseSeconds(PomodoroPhase phase) => switch (phase) {
+    PomodoroPhase.focus => state.mode.isTimed ? _config.focusMinutes * 60 : 0,
+    PomodoroPhase.shortBreak => _config.shortBreakMinutes * 60,
+    PomodoroPhase.longBreak => _config.longBreakMinutes * 60,
+  };
+
+  void _beginPhase(PomodoroPhase phase, {bool prepareSession = true}) {
+    final seconds = _phaseSeconds(phase);
+    final prepareFocus = phase == PomodoroPhase.focus && prepareSession;
+    _sessionStart = prepareFocus ? now() : null;
+    _sessionId = prepareFocus ? generateId() : null;
     state = state.copyWith(
       phase: phase,
       timeLeftSeconds: seconds,
       isRunning: false,
       elapsedSeconds: phase == PomodoroPhase.focus ? 0 : state.elapsedSeconds,
-      phaseTotalSeconds: state.mode.isTimed || phase != PomodoroPhase.focus
-          ? seconds
-          : 0,
+      phaseTotalSeconds: seconds,
+      clearRun: true,
     );
   }
 
@@ -345,55 +360,67 @@ class PomodoroController extends StateNotifier<PomodoroState> {
     return PomodoroPhase.focus;
   }
 
-  Future<void> _saveCompleted() async {
-    if (_sessionId == null) return;
+  Future<void> _saveCompleted(DateTime deadline) async {
+    final id = _sessionId;
+    if (id == null) return;
     await repo.insertSession(
       PomodoroSessionsCompanion.insert(
-        id: _sessionId!,
+        id: id,
         taskId: Value(state.taskId),
-        start: _sessionStart ?? DateTime.now(),
+        start: _sessionStart ?? deadline,
+        end: Value(deadline),
         plannedMinutes: _config.focusMinutes,
         completed: const Value(true),
       ),
     );
-    _sessionId = null;
   }
 
   Future<void> _saveInterrupted() async {
     if (_sessionId == null) return;
-    final elapsed = DateTime.now().difference(_sessionStart!);
+    final end = now();
+    final elapsed = end.difference(_sessionStart!);
     await repo.updateSession(
       _sessionId!,
       PomodoroSessionsCompanion(
-        end: Value(DateTime.now()),
+        end: Value(end),
         completed: const Value(false),
         interruptions: Value(1),
         abandoned: Value(elapsed.inMinutes < (_config.focusMinutes / 2)),
       ),
     );
-    _sessionId = null;
   }
 
-  Future<void> _startTracker() async {
-    if (_trackerEntryId != null || timeRepo == null) return;
-    _trackerEntryId = await timeRepo!.startTimer(
-      taskId: state.taskId,
-      categoryId: state.categoryId,
-      note: _entryNote,
-      source: switch (state.mode) {
-        FocusMode.free => 'manual',
-        FocusMode.pomodoro => 'pomodoro',
-        FocusMode.deepWork => 'deep_work',
-        FocusMode.flowmodoro => 'flowmodoro',
-      },
-    );
+  void _startTracker() {
+    if (_trackerEntry != null || timeRepo == null) return;
+    final taskId = state.taskId;
+    final categoryId = state.categoryId;
+    final note = _entryNote;
+    final source = switch (state.mode) {
+      FocusMode.free => 'manual',
+      FocusMode.pomodoro => 'pomodoro',
+      FocusMode.deepWork => 'deep_work',
+      FocusMode.flowmodoro => 'flowmodoro',
+    };
     _entryNote = null;
+    _trackerEntry = _trackerClosed.then(
+      (_) => timeRepo!.startTimer(
+        taskId: taskId,
+        categoryId: categoryId,
+        note: note,
+        source: source,
+      ),
+    );
   }
 
-  Future<void> _stopTracker() async {
-    final id = _trackerEntryId;
-    _trackerEntryId = null;
-    if (id != null && timeRepo != null) await timeRepo!.stopTimer(id);
+  Future<void> _stopTracker({DateTime? endAt, bool discard = false}) {
+    final entry = _trackerEntry;
+    _trackerEntry = null;
+    if (entry == null) return _trackerClosed;
+    final end = endAt ?? now();
+    return _trackerClosed = entry.then(
+      (id) =>
+          discard ? timeRepo!.delete(id) : timeRepo!.stopTimer(id, endAt: end),
+    );
   }
 
   @override
@@ -410,6 +437,7 @@ final pomodoroControllerProvider =
         timeRepo: ref.watch(timeEntryRepositoryProvider),
       );
       controller.onPhaseComplete = (phase) {
+        if (NotificationsService.isAndroid) return;
         SystemSound.play(SystemSoundType.alert);
         final isFocus = phase == PomodoroPhase.focus;
         NotificationsService.instance.show(

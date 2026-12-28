@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 
 import '../features/settings/settings_screen.dart' show appSettingsProvider;
 import '../features/focus/pomodoro/pomodoro_timer.dart';
+import '../features/focus/timer_notifications.dart';
+import '../core/services/notifications_service.dart';
 import '../l10n/app_localizations.dart';
 import 'providers.dart';
 import 'router.dart';
@@ -48,6 +50,9 @@ class _FlowPilotAppState extends ConsumerState<FlowPilotApp> {
       weekStartsMonday: settings.weekStartsMonday,
     );
     final seed = ref.watch(seedProvider);
+    if (NotificationsService.instance.timerControlsAvailable && seed.hasValue) {
+      ref.watch(timerNotificationsProvider);
+    }
 
     return MaterialApp.router(
       title: 'FlowPilot',
