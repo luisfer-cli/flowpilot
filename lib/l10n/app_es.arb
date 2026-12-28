@@ -25,5 +25,24 @@
   "about": "Acerca de",
   "data": "Datos",
   "aiOpenRouter": "IA · OpenRouter",
-  "settingsSaved": "Ajustes guardados"
+  "settingsSaved": "Ajustes guardados",
+  "agendaCalendarTab": "Calendario",
+  "agendaSchedulesTab": "Horarios",
+  "dashboardNextEvent": "Próximo en tu agenda",
+  "dashboardEventInProgress": "Evento en curso",
+  "dashboardNextTask": "Siguiente tarea",
+  "dashboardTaskInProgress": "Tarea en curso",
+  "dashboardNoTasks": "No tienes tareas previstas para hoy.",
+  "dashboardAddTask": "Añadir una tarea",
+  "dashboardLoadingTasks": "Cargando las tareas de hoy…",
+  "dashboardTasksLoadFailed": "No se pudieron cargar las tareas de hoy.",
+  "dashboardProgress": "Progreso de hoy",
+  "dashboardTasksCompleted": "{completed} de {total} tareas completadas",
+  "@dashboardTasksCompleted": {
+    "placeholders": {
+      "completed": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "retry": "Reintentar"
 }

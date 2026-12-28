@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/providers.dart';
+import '../../app/router.dart';
 import '../../core/services/periodic_export_service.dart';
 import '../../core/utils/time_utils.dart';
 import '../../core/constants.dart';
@@ -55,11 +57,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
+      appBar: AppBar(
+        leading: BackButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRouter.stats);
+            }
+          },
+        ),
+        title: Text(l10n.settings),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ModuleHeader(title: l10n.settings),
-          const SizedBox(height: 12),
           SectionHeader(l10n.appearance),
           const SizedBox(height: 6),
           Card(

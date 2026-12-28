@@ -188,14 +188,9 @@ class AppTheme {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          return TextStyle(
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
-                : FontWeight.w500,
-            fontSize: 11,
-          );
-        }),
+        labelTextStyle: const WidgetStatePropertyAll(
+          TextStyle(fontWeight: FontWeight.w500, fontSize: 11),
+        ),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: scheme.surfaceContainerLow,
@@ -204,8 +199,12 @@ class AppTheme {
         minWidth: 84,
         groupAlignment: -0.8,
         selectedLabelTextStyle: TextStyle(
-          color: scheme.onSecondaryContainer,
-          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+          fontWeight: FontWeight.w500,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          color: scheme.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(

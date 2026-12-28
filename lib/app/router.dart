@@ -12,6 +12,7 @@ import '../features/insights/stats/analysis_screen.dart';
 import '../features/planning/tasks/task_edit_screen.dart';
 import '../features/planning/tasks/tasks_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../l10n/app_localizations.dart';
 import 'home_shell.dart';
 
 class AppRouter {
@@ -78,20 +79,15 @@ class AppRouter {
               GoRoute(path: stats, builder: (_, _) => const AnalysisScreen()),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: settings,
-                builder: (_, _) => const SettingsScreen(),
-              ),
-            ],
-          ),
         ],
       ),
+      GoRoute(path: settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(
         path: taskEdit,
-        builder: (_, state) =>
-            TaskEditScreen(taskId: state.uri.queryParameters['id']),
+        builder: (_, state) => TaskEditScreen(
+          taskId: state.uri.queryParameters['id'],
+          startToday: state.uri.queryParameters['startToday'] == 'true',
+        ),
       ),
     ],
   );
@@ -101,34 +97,42 @@ class AgendaModuleScreen extends StatelessWidget {
   const AgendaModuleScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text('Agenda'),
-        bottom: TabBar(
-          tabs: [
-            Tab(text: 'Calendario', icon: Icon(Icons.calendar_today_outlined)),
-            Tab(text: 'Rutinas', icon: Icon(Icons.repeat_outlined)),
-            Tab(
-              text: 'Horarios',
-              icon: Icon(Icons.calendar_view_week_outlined),
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.agenda),
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: scheme.outlineVariant,
+            indicator: UnderlineTabIndicator(
+              borderSide: BorderSide(color: scheme.primary, width: 2),
             ),
-          ],
+            indicatorSize: TabBarIndicatorSize.label,
+            labelColor: scheme.onSurface,
+            tabs: [
+              Tab(text: l10n.agendaCalendarTab),
+              Tab(text: l10n.routines),
+              Tab(text: l10n.agendaSchedulesTab),
+            ],
+          ),
+        ),
+        body: const TabBarView(
+          children: [CalendarScreen(), RoutinesView(), SchedulesView()],
         ),
       ),
-      body: TabBarView(
-        children: [
-          const CalendarScreen(),
-          const RoutinesView(),
-          const SchedulesView(),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 }
 
-void goToTaskEdit(BuildContext context, {String? id}) {
-  final uri = Uri(path: AppRouter.taskEdit, queryParameters: {'id': ?id});
+void goToTaskEdit(BuildContext context, {String? id, bool startToday = false}) {
+  final uri = Uri(
+    path: AppRouter.taskEdit,
+    queryParameters: {'id': ?id, if (startToday) 'startToday': 'true'},
+  );
   context.push(uri.toString());
 }

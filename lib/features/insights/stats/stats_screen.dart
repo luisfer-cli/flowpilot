@@ -125,7 +125,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
             IconButton(
               tooltip: 'Configuración',
               icon: const Icon(Icons.settings_outlined),
-              onPressed: () => context.go(AppRouter.settings),
+              onPressed: () => context.push(AppRouter.settings),
             ),
             IconButton(
               tooltip: 'Exportar reporte CSV',

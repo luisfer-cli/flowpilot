@@ -86,4 +86,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSaved => 'Settings saved';
+
+  @override
+  String get agendaCalendarTab => 'Calendar';
+
+  @override
+  String get agendaSchedulesTab => 'Schedules';
+
+  @override
+  String get dashboardNextEvent => 'Next on your calendar';
+
+  @override
+  String get dashboardEventInProgress => 'Event in progress';
+
+  @override
+  String get dashboardNextTask => 'Next task';
+
+  @override
+  String get dashboardTaskInProgress => 'Task in progress';
+
+  @override
+  String get dashboardNoTasks => 'You have no tasks planned for today.';
+
+  @override
+  String get dashboardAddTask => 'Add a task';
+
+  @override
+  String get dashboardLoadingTasks => 'Loading today’s tasks…';
+
+  @override
+  String get dashboardTasksLoadFailed => 'Couldn’t load today’s tasks.';
+
+  @override
+  String get dashboardProgress => 'Today’s progress';
+
+  @override
+  String dashboardTasksCompleted(int completed, int total) {
+    return '$completed of $total tasks completed';
+  }
+
+  @override
+  String get retry => 'Retry';
 }

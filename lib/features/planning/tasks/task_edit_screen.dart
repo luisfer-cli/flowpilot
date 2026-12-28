@@ -12,9 +12,10 @@ import '../../../data/local/database.dart';
 import '../../../shared/widgets.dart';
 
 class TaskEditScreen extends ConsumerStatefulWidget {
-  const TaskEditScreen({super.key, this.taskId});
+  const TaskEditScreen({super.key, this.taskId, this.startToday = false});
 
   final String? taskId;
+  final bool startToday;
 
   @override
   ConsumerState<TaskEditScreen> createState() => _TaskEditScreenState();
@@ -48,6 +49,10 @@ class _TaskEditScreenState extends ConsumerState<TaskEditScreen> {
     if (id == null) {
       setState(() {
         _status = kStatusPending;
+        if (widget.startToday) {
+          _start = DateUtils.dateOnly(DateTime.now());
+          _startDate.text = formatDate(_start!);
+        }
         _loading = false;
       });
       return;

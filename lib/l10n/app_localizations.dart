@@ -250,6 +250,84 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Ajustes guardados'**
   String get settingsSaved;
+
+  /// No description provided for @agendaCalendarTab.
+  ///
+  /// In es, this message translates to:
+  /// **'Calendario'**
+  String get agendaCalendarTab;
+
+  /// No description provided for @agendaSchedulesTab.
+  ///
+  /// In es, this message translates to:
+  /// **'Horarios'**
+  String get agendaSchedulesTab;
+
+  /// No description provided for @dashboardNextEvent.
+  ///
+  /// In es, this message translates to:
+  /// **'Próximo en tu agenda'**
+  String get dashboardNextEvent;
+
+  /// No description provided for @dashboardEventInProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'Evento en curso'**
+  String get dashboardEventInProgress;
+
+  /// No description provided for @dashboardNextTask.
+  ///
+  /// In es, this message translates to:
+  /// **'Siguiente tarea'**
+  String get dashboardNextTask;
+
+  /// No description provided for @dashboardTaskInProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'Tarea en curso'**
+  String get dashboardTaskInProgress;
+
+  /// No description provided for @dashboardNoTasks.
+  ///
+  /// In es, this message translates to:
+  /// **'No tienes tareas previstas para hoy.'**
+  String get dashboardNoTasks;
+
+  /// No description provided for @dashboardAddTask.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir una tarea'**
+  String get dashboardAddTask;
+
+  /// No description provided for @dashboardLoadingTasks.
+  ///
+  /// In es, this message translates to:
+  /// **'Cargando las tareas de hoy…'**
+  String get dashboardLoadingTasks;
+
+  /// No description provided for @dashboardTasksLoadFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudieron cargar las tareas de hoy.'**
+  String get dashboardTasksLoadFailed;
+
+  /// No description provided for @dashboardProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'Progreso de hoy'**
+  String get dashboardProgress;
+
+  /// No description provided for @dashboardTasksCompleted.
+  ///
+  /// In es, this message translates to:
+  /// **'{completed} de {total} tareas completadas'**
+  String dashboardTasksCompleted(int completed, int total);
+
+  /// No description provided for @retry.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar'**
+  String get retry;
 }
 
 class _AppLocalizationsDelegate

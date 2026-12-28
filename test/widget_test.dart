@@ -7,11 +7,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flowpilot/app/app.dart';
 import 'package:flowpilot/app/providers.dart';
+import 'package:flowpilot/app/theme.dart';
+import 'package:flowpilot/core/constants.dart';
 import 'package:flowpilot/data/local/database.dart';
+import 'package:flowpilot/features/planning/tasks/task_edit_screen.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Navigation does not change the weight of the active label', () {
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      final barLabels = theme.navigationBarTheme.labelTextStyle!;
+      expect(
+        barLabels.resolve({WidgetState.selected})?.fontWeight,
+        FontWeight.w500,
+      );
+      expect(barLabels.resolve({})?.fontWeight, FontWeight.w500);
+      final rail = theme.navigationRailTheme;
+      expect(rail.selectedLabelTextStyle?.fontWeight, FontWeight.w500);
+      expect(rail.unselectedLabelTextStyle?.fontWeight, FontWeight.w500);
+    }
   });
 
   testWidgets('App boots and shows the home shell', (tester) async {
@@ -30,9 +47,72 @@ void main() {
     expect(find.text('Tareas'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(await db.getSetting('first_run_tour_completed_v1'), 'true');
+    expect(find.text('No tienes tareas previstas para hoy.'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Añadir una tarea'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final editor = tester.widget<TaskEditScreen>(find.byType(TaskEditScreen));
+    expect(editor.startToday, isTrue);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
+    await db.close();
+  });
+
+  testWidgets('Home shows the next task before a single progress indicator', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final db = FlowPilotDatabase(NativeDatabase.memory());
+    await db.setSetting('first_run_tour_completed_v1', 'true');
+    final today = Value(DateUtils.dateOnly(DateTime.now()));
+    const taskTitle =
+        'Preparar la presentación para la próxima reunión del equipo';
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 'pending',
+            title: taskTitle,
+            startDate: today,
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 'done',
+            title: 'Enviar el informe',
+            startDate: today,
+            status: const Value(kStatusCompleted),
+          ),
+        );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const FlowPilotApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final progress = find.byType(LinearProgressIndicator);
+    expect(progress, findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(progress).value, .5);
+    expect(find.text('1 de 2 tareas completadas'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text(taskTitle)).dy,
+      lessThan(tester.getTopLeft(find.text('Progreso de hoy')).dy),
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
     await db.close();
   });
 
@@ -60,9 +140,15 @@ void main() {
     expect(find.text('Reportes'), findsWidgets);
     await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
-    final layoutError = tester.takeException();
-    if (layoutError != null) debugPrint('$layoutError');
-    expect(layoutError, isNull);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Configuración'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      4,
+    );
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await db.close();
@@ -237,7 +323,8 @@ void main() {
         .insert(
           TasksCompanion.insert(
             id: 'long-title',
-            title: 'Preparar la presentación del proyecto para la reunión del equipo',
+            title:
+                'Preparar la presentación del proyecto para la reunión del equipo',
             dueDate: Value(DateTime.now()),
             priority: const Value(3),
           ),

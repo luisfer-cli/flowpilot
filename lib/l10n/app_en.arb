@@ -25,5 +25,18 @@
   "about": "About",
   "data": "Data",
   "aiOpenRouter": "AI · OpenRouter",
-  "settingsSaved": "Settings saved"
+  "settingsSaved": "Settings saved",
+  "agendaCalendarTab": "Calendar",
+  "agendaSchedulesTab": "Schedules",
+  "dashboardNextEvent": "Next on your calendar",
+  "dashboardEventInProgress": "Event in progress",
+  "dashboardNextTask": "Next task",
+  "dashboardTaskInProgress": "Task in progress",
+  "dashboardNoTasks": "You have no tasks planned for today.",
+  "dashboardAddTask": "Add a task",
+  "dashboardLoadingTasks": "Loading today’s tasks…",
+  "dashboardTasksLoadFailed": "Couldn’t load today’s tasks.",
+  "dashboardProgress": "Today’s progress",
+  "dashboardTasksCompleted": "{completed} of {total} tasks completed",
+  "retry": "Retry"
 }

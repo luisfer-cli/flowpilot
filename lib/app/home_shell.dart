@@ -74,14 +74,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         label: l10n.reports,
       ),
     ];
-    final selectedDestination = destinations.indexWhere(
-      (item) => item.branch == navigationShell.currentIndex,
+    final selectedBranch = switch (navigationShell.currentIndex) {
+      4 || 5 => 3,
+      final branch => branch,
+    };
+    final selectedIndex = destinations.indexWhere(
+      (item) => item.branch == selectedBranch,
     );
-    final selectedIndex = selectedDestination >= 0
-        ? selectedDestination
-        : navigationShell.currentIndex == 4 || navigationShell.currentIndex == 5
-        ? 3
-        : 4;
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {

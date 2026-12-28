@@ -8,7 +8,35 @@ import '../../../core/constants.dart';
 import '../../../core/services/widget_bridge.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../../data/local/database.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets.dart';
 import '../../planning/tasks/task_providers.dart';
+
+typedef _TaskOverview = ({
+  int total,
+  int completed,
+  Task? nextTask,
+  List<String> pendingTitles,
+});
+
+final _dashboardTasksProvider =
+    Provider.family<AsyncValue<_TaskOverview>, DateTime>(
+      (ref, date) => ref.watch(tasksForDayProvider(date)).whenData((tasks) {
+        final pending = tasks
+            .where((task) => task.status != kStatusCompleted)
+            .toList();
+        return (
+          total: tasks.length,
+          completed: tasks.length - pending.length,
+          nextTask:
+              pending
+                  .where((task) => task.status == kStatusInProgress)
+                  .firstOrNull ??
+              pending.firstOrNull,
+          pendingTitles: pending.map((task) => task.title).toList(),
+        );
+      }),
+    );
 
 final _dashboardEventsProvider =
     StreamProvider.family<List<CalendarEvent>, DateTime>(
@@ -46,33 +74,28 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final tasksAsync = ref.watch(tasksForDayProvider(today));
+    final today = DateUtils.dateOnly(now);
+    final tasksAsync = ref.watch(_dashboardTasksProvider(today));
     final eventsAsync = ref.watch(_dashboardEventsProvider(today));
     final sessionsAsync = ref.watch(_dashboardSessionsProvider(today));
     final habitsAsync = ref.watch(_dashboardHabitsProvider(today));
     final runningEntryAsync = ref.watch(runningTimeEntryProvider);
-    final tasks = tasksAsync.valueOrNull ?? const <Task>[];
+    final taskOverview = tasksAsync.valueOrNull;
     final sessions = sessionsAsync.valueOrNull ?? const <PomodoroSession>[];
     final nextEvent = eventsAsync.valueOrNull
         ?.where((event) => event.end.isAfter(now))
         .firstOrNull;
-    final completed = tasks
-        .where((task) => task.status == kStatusCompleted)
-        .length;
-    final total = tasks.length;
-    final progress = total == 0 ? 0.0 : completed / total;
-    if (tasksAsync.hasValue) {
+    void addTask() => goToTaskEdit(context, startToday: true);
+    void retryTasks() => ref.invalidate(tasksForDayProvider(today));
+    if (taskOverview != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
         WidgetBridge.updateToday(
-          completed: completed,
-          total: total,
-          taskTitles: tasks
-              .where((task) => task.status != kStatusCompleted)
-              .map((task) => task.title)
-              .toList(),
+          completed: taskOverview.completed,
+          total: taskOverview.total,
+          taskTitles: taskOverview.pendingTitles,
           timerRunning: runningEntryAsync.valueOrNull != null,
         );
       });
@@ -81,32 +104,44 @@ class DashboardScreen extends ConsumerWidget {
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(tasksForDayProvider(today));
+          retryTasks();
+          ref.invalidate(_dashboardEventsProvider(today));
           ref.invalidate(allTasksProvider);
         },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 40, 20, 28),
           children: [
             _DayHeader(date: _shortDate(now)),
-            const SizedBox(height: 16),
-            _ProgressCard(
-              completed: completed,
-              total: total,
-              progress: progress,
-            ),
-            const SizedBox(height: 24),
-            const _SectionTitle('Próximo en tu agenda'),
-            const SizedBox(height: 8),
-            _AgendaPreview(
-              event: nextEvent,
-              onTap: () => context.go(AppRouter.agenda),
+            const SizedBox(height: AppSpace.md),
+            if (nextEvent != null) ...[
+              _NextItemCard(
+                label: nextEvent.start.isAfter(now)
+                    ? l10n.dashboardNextEvent
+                    : l10n.dashboardEventInProgress,
+                title: nextEvent.title,
+                detail: [
+                  formatTimeOfDay(nextEvent.start),
+                  if (nextEvent.location case final location?
+                      when location.isNotEmpty)
+                    location,
+                ].join(' · '),
+                icon: Icons.event_outlined,
+                onTap: () => context.go(AppRouter.agenda),
+              ),
+              const SizedBox(height: AppSpace.sm),
+            ],
+            _TodayTasks(
+              overview: tasksAsync,
+              onAddTask: addTask,
+              onOpenTask: (id) => goToTaskEdit(context, id: id),
+              onRetry: retryTasks,
             ),
             const SizedBox(height: 24),
             const _SectionTitle('Enfoque rápido'),
             const SizedBox(height: 8),
             _QuickActions(
               onPomodoro: () => context.go(AppRouter.pomodoro),
-              onTask: () => goToTaskEdit(context),
+              onTask: taskOverview?.total == 0 ? null : addTask,
             ),
             const SizedBox(height: 16),
             _DaySummary(
@@ -115,13 +150,6 @@ class DashboardScreen extends ConsumerWidget {
                   .fold(0, (sum, session) => sum + session.plannedMinutes),
               streak: habitsAsync.valueOrNull?.streak ?? 0,
             ),
-            if (tasksAsync.hasError) ...[
-              const SizedBox(height: 12),
-              Text(
-                'No se pudieron actualizar las tareas.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
           ],
         ),
       ),
@@ -167,91 +195,107 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-class _ProgressCard extends StatelessWidget {
-  const _ProgressCard({
-    required this.completed,
-    required this.total,
-    required this.progress,
+class _TodayTasks extends StatelessWidget {
+  const _TodayTasks({
+    required this.overview,
+    required this.onAddTask,
+    required this.onOpenTask,
+    required this.onRetry,
   });
 
-  final int completed;
-  final int total;
-  final double progress;
+  final AsyncValue<_TaskOverview> overview;
+  final VoidCallback onAddTask;
+  final ValueChanged<String> onOpenTask;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(12),
+    final l10n = AppLocalizations.of(context);
+    return overview.when(
+      skipError: true,
+      loading: () => _TaskStatusCard(message: l10n.dashboardLoadingTasks),
+      error: (_, _) => _TaskStatusCard(
+        message: l10n.dashboardTasksLoadFailed,
+        action: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry)),
       ),
+      data: (data) => data.total == 0
+          ? _TaskStatusCard(
+              message: l10n.dashboardNoTasks,
+              action: FilledButton(
+                onPressed: onAddTask,
+                child: Text(l10n.dashboardAddTask),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (data.nextTask case final task?) ...[
+                  _NextItemCard(
+                    label: task.status == kStatusInProgress
+                        ? l10n.dashboardTaskInProgress
+                        : l10n.dashboardNextTask,
+                    title: task.title,
+                    icon: Icons.task_alt_outlined,
+                    onTap: () => onOpenTask(task.id),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                ],
+                _ProgressCard(completed: data.completed, total: data.total),
+              ],
+            ),
+    );
+  }
+}
+
+class _TaskStatusCard extends StatelessWidget {
+  const _TaskStatusCard({required this.message, this.action});
+
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpace.md),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 56,
-                height: 56,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CircularProgressIndicator(
-                      value: progress,
-                      strokeWidth: 6,
-                      backgroundColor: scheme.primary.withValues(alpha: .16),
-                      color: scheme.primary,
-                    ),
-                    Text(
-                      '${(progress * 100).round()}%',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Progreso de hoy',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$completed de $total objetivos',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: scheme.primary.withValues(alpha: .16),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              total == 0
-                  ? 'Añade una tarea pequeña para empezar.'
-                  : 'Vas muy bien. Un paso más.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
+          Semantics(liveRegion: true, child: Text(message)),
+          if (action case final button?) ...[
+            const SizedBox(height: AppSpace.sm),
+            button,
+          ],
         ],
+      ),
+    ),
+  );
+}
+
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({required this.completed, required this.total});
+
+  final int completed;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.dashboardProgress, style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpace.xxs),
+            Text(l10n.dashboardTasksCompleted(completed, total)),
+            const SizedBox(height: AppSpace.sm),
+            ExcludeSemantics(
+              child: LinearProgressIndicator(value: completed / total),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -266,102 +310,56 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: Theme.of(context).textTheme.titleMedium
-          ?.copyWith(fontWeight: FontWeight.w700),
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 }
 
-class _AgendaPreview extends StatelessWidget {
-  const _AgendaPreview({required this.event, required this.onTap});
+class _NextItemCard extends StatelessWidget {
+  const _NextItemCard({
+    required this.label,
+    required this.title,
+    required this.icon,
+    required this.onTap,
+    this.detail,
+  });
 
-  final CalendarEvent? event;
+  final String label;
+  final String title;
+  final String? detail;
+  final IconData icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 80,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: scheme.outlineVariant),
+    final theme = Theme.of(context);
+    return Card(
+      child: Semantics(
+        button: true,
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md,
+            vertical: AppSpace.xs,
           ),
-          child: Row(
+          leading: ExcludeSemantics(
+            child: Icon(icon, color: theme.colorScheme.primary),
+          ),
+          title: Text(label, style: theme.textTheme.labelMedium),
+          subtitle: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 40,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      event == null ? '—' : formatTimeOfDay(event!.start),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    Text(
-                      event == null
-                          ? ''
-                          : event!.start.hour < 12
-                          ? 'AM'
-                          : 'PM',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Container(
-                width: 3,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      event?.title ?? 'No hay eventos próximos',
-                      style: Theme.of(context).textTheme.titleSmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      event == null
-                          ? 'Tu agenda está libre por ahora'
-                          : _eventMeta(event!),
-                      style: Theme.of(context).textTheme.bodySmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+              Text(title, style: theme.textTheme.titleMedium),
+              if (detail case final description?) Text(description),
             ],
           ),
+          trailing: const ExcludeSemantics(child: Icon(Icons.chevron_right)),
         ),
       ),
     );
-  }
-
-  String _eventMeta(CalendarEvent event) {
-    final minutes = event.end.difference(event.start).inMinutes;
-    final duration = minutes >= 60
-        ? '${minutes ~/ 60} h${minutes % 60 == 0 ? '' : ' ${minutes % 60} min'}'
-        : '$minutes min';
-    return [if (event.location != null) event.location!, duration].join(' · ');
   }
 }
 
@@ -369,7 +367,7 @@ class _QuickActions extends StatelessWidget {
   const _QuickActions({required this.onPomodoro, required this.onTask});
 
   final VoidCallback onPomodoro;
-  final VoidCallback onTask;
+  final VoidCallback? onTask;
 
   @override
   Widget build(BuildContext context) {
@@ -382,14 +380,16 @@ class _QuickActions extends StatelessWidget {
             onTap: onPomodoro,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _ActionTile(
-            icon: Icons.add_task,
-            label: 'Nueva tarea',
-            onTap: onTask,
+        if (onTask case final addTask?) ...[
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: _ActionTile(
+              icon: Icons.add_task,
+              label: AppLocalizations.of(context).dashboardAddTask,
+              onTap: addTask,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -415,14 +415,18 @@ class _ActionTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 84,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: scheme.primary, size: 26),
-              const SizedBox(height: 8),
-              Text(label, style: Theme.of(context).textTheme.labelLarge),
+              ExcludeSemantics(child: Icon(icon, color: scheme.primary)),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge,
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -477,8 +481,9 @@ class _SummaryValue extends StatelessWidget {
       children: [
         Text(
           value,
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w800),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 2),
         Text(label, style: Theme.of(context).textTheme.bodySmall),
