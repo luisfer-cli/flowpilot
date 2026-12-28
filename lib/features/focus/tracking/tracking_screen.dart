@@ -11,6 +11,7 @@ import '../../../data/local/database.dart';
 import '../../../shared/widgets.dart';
 import '../../planning/tasks/task_providers.dart';
 import '../../settings/categories/category_manager.dart';
+import '../focus_entry_fields.dart';
 import '../pomodoro/pomodoro_timer.dart';
 
 class TrackingView extends ConsumerStatefulWidget {
@@ -326,16 +327,33 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
           ({String taskId, String? categoryId, String? note})
         >(
           context: context,
-          builder: (context) => SafeArea(
-            child: tasks.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No hay tareas activas'),
-                  )
-                : _StartTrackingSheet(tasks: tasks, suggestions: suggestions),
+          isScrollControlled: true,
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (context) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .8,
+                ),
+                child: tasks.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('No hay tareas activas'),
+                      )
+                    : _StartTrackingSheet(
+                        tasks: tasks,
+                        suggestions: suggestions,
+                      ),
+              ),
+            ),
           ),
         );
-    if (selected == null) return;
+    if (!mounted || selected == null) return;
     final controller = ref.read(pomodoroControllerProvider.notifier);
     controller.setMode(FocusMode.free);
     controller.setTask(selected.taskId);
@@ -419,6 +437,7 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
 
           return AlertDialog(
             title: const Text('Añadir tiempo'),
+            scrollable: true,
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -440,20 +459,10 @@ class _TrackingViewState extends ConsumerState<TrackingView> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  initialValue: categoryId,
-                  decoration: const InputDecoration(labelText: 'Categoría'),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('Sin categoría'),
-                    ),
-                    for (final category in categories)
-                      DropdownMenuItem(
-                        value: category.id,
-                        child: Text(category.name),
-                      ),
-                  ],
+                FocusCategoryPicker(
+                  label: 'Categoría',
+                  categories: categories,
+                  value: categoryId,
                   onChanged: (v) => setDialogState(() => categoryId = v),
                 ),
                 const SizedBox(height: 12),
@@ -633,8 +642,9 @@ class _CategoryTimeGoalTile extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     category?.name ?? 'Categoría eliminada',
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -693,67 +703,68 @@ class _StartTrackingSheetState extends ConsumerState<_StartTrackingSheet> {
   Widget build(BuildContext context) {
     final categories =
         ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
-    return ListView(
+    return ListView.builder(
       shrinkWrap: true,
-      children: [
-        const ListTile(title: Text('¿En qué actividad trabajas?')),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: DropdownButtonFormField<String?>(
-            initialValue: _categoryId,
-            decoration: const InputDecoration(labelText: 'Categoría'),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Sin categoría')),
-              for (final category in categories)
-                DropdownMenuItem(
-                  value: category.id,
-                  child: Text(category.name),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 16),
+      itemCount: widget.tasks.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  '¿En qué actividad trabajas?',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
+              ),
+              const SizedBox(height: 16),
+              FocusCategoryPicker(
+                label: 'Categoría',
+                categories: categories,
+                value: _categoryId,
+                onChanged: (value) => setState(() => _categoryId = value),
+              ),
+              const SizedBox(height: 16),
+              FocusCommentField(
+                controller: _note,
+                label: 'Comentario',
+                hint: '¿En qué vas a trabajar?',
+              ),
+              FocusRecentComments(
+                comments: widget.suggestions,
+                onSelected: (comment) => _note.text = comment,
+              ),
+              const SizedBox(height: 8),
+              const Divider(),
+              const SizedBox(height: 4),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Tareas',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
             ],
-            onChanged: (value) => setState(() => _categoryId = value),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: TextField(
-            controller: _note,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Comentario',
-              hintText: '¿En qué vas a trabajar?',
-              prefixIcon: Icon(Icons.edit_note_outlined),
-            ),
-          ),
-        ),
-        if (widget.suggestions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 6,
-              children: [
-                for (final suggestion in widget.suggestions)
-                  ActionChip(
-                    label: Text(suggestion),
-                    onPressed: () => setState(() => _note.text = suggestion),
-                  ),
-              ],
-            ),
-          ),
-        for (final task in widget.tasks)
-          ListTile(
-            leading: const Icon(Icons.task_alt),
-            title: Text(
-              task.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () => Navigator.of(context).pop((
+          );
+        }
+        final task = widget.tasks[index - 1];
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const ExcludeSemantics(child: Icon(Icons.task_alt)),
+          title: Text(task.title),
+          onTap: () {
+            final note = _note.text.trim();
+            Navigator.of(context).pop((
               taskId: task.id,
               categoryId: _categoryId,
-              note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            )),
-          ),
-      ],
+              note: note.isEmpty ? null : note,
+            ));
+          },
+        );
+      },
     );
   }
 }
@@ -829,66 +840,81 @@ class _EntryTile extends ConsumerWidget {
     WidgetRef ref,
     List<String> suggestions,
   ) async {
-    final controller = TextEditingController(text: entry.note ?? '');
+    final repository = ref.read(timeEntryRepositoryProvider);
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Comentario del registro'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              autofocus: true,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: '¿En qué trabajaste?',
-              ),
-            ),
-            if (suggestions.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Recientes',
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-              ),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final suggestion in suggestions)
-                    ActionChip(
-                      label: Text(suggestion),
-                      onPressed: () => controller.text = suggestion,
-                    ),
-                ],
-              ),
-            ],
-          ],
+      builder: (_) => _EntryCommentDialog(
+        initialNote: entry.note ?? '',
+        suggestions: suggestions,
+        onSave: (note) => repository.updateEntry(
+          entry.id,
+          TimeEntriesCompanion(note: Value(note)),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              await ref
-                  .read(timeEntryRepositoryProvider)
-                  .updateEntry(
-                    entry.id,
-                    TimeEntriesCompanion(note: Value(controller.text.trim())),
-                  );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
-    controller.dispose();
   }
+}
+
+class _EntryCommentDialog extends StatefulWidget {
+  const _EntryCommentDialog({
+    required this.initialNote,
+    required this.suggestions,
+    required this.onSave,
+  });
+
+  final String initialNote;
+  final List<String> suggestions;
+  final Future<void> Function(String) onSave;
+
+  @override
+  State<_EntryCommentDialog> createState() => _EntryCommentDialogState();
+}
+
+class _EntryCommentDialogState extends State<_EntryCommentDialog> {
+  late final _note = TextEditingController(text: widget.initialNote);
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Comentario del registro'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FocusCommentField(
+          controller: _note,
+          label: 'Comentario',
+          hint: '¿En qué trabajaste?',
+          autofocus: true,
+        ),
+        FocusRecentComments(
+          comments: widget.suggestions,
+          onSelected: (comment) => _note.text = comment,
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () async {
+          await widget.onSave(_note.text.trim());
+          if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+            Navigator.pop(context);
+          }
+        },
+        child: const Text('Guardar'),
+      ),
+    ],
+  );
 }
 
 final recentEntriesProvider = StreamProvider<List<TimeEntry>>(

@@ -11,6 +11,7 @@ import '../../../data/local/database.dart';
 import '../../../shared/widgets.dart';
 import '../../../shared/module_tabs.dart';
 import '../../planning/tasks/task_providers.dart';
+import '../focus_entry_fields.dart';
 import '../tracking/tracking_screen.dart';
 import 'pomodoro_timer.dart';
 
@@ -36,7 +37,7 @@ class PomodoroView extends ConsumerStatefulWidget {
 
 class _PomodoroViewState extends ConsumerState<PomodoroView> {
   final _sessionNote = TextEditingController();
-  List<({String text, String? categoryId})> _savedComments = [];
+  List<_SavedComment> _savedComments = [];
 
   @override
   void initState() {
@@ -67,7 +68,7 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
           }
         }
         return null;
-      }).whereType<({String text, String? categoryId})>();
+      }).whereType<_SavedComment>();
       setState(() {
         _savedComments = [
           for (final comment in values)
@@ -105,23 +106,18 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
     await _saveComments();
   }
 
-  Future<void> _deleteComment(
-    ({String text, String? categoryId}) comment,
-  ) async {
+  Future<void> _deleteComment(_SavedComment comment) async {
     setState(() => _savedComments.remove(comment));
     await _saveComments();
   }
 
-  void _selectComment(
-    ({String text, String? categoryId}) comment,
-    PomodoroController controller,
-  ) {
+  void _selectComment(_SavedComment comment, PomodoroController controller) {
     final categories =
         ref.read(globalCategoriesProvider).valueOrNull ?? const <Category>[];
     final categoryId = categories.any((item) => item.id == comment.categoryId)
         ? comment.categoryId
         : null;
-    setState(() => _sessionNote.text = comment.text);
+    _sessionNote.text = comment.text;
     controller.setCategory(categoryId);
   }
 
@@ -177,19 +173,23 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
                     children: [
                       _ModeExplanation(
                         title: 'Libre',
-                        description: 'Inicia y detén el temporizador cuando quieras, sin ciclos ni cuenta regresiva.',
+                        description:
+                            'Inicia y detén el temporizador cuando quieras, sin ciclos ni cuenta regresiva.',
                       ),
                       _ModeExplanation(
                         title: 'Pomodoro',
-                        description: 'Alterna periodos de foco con descansos cortos y largos.',
+                        description:
+                            'Alterna periodos de foco con descansos cortos y largos.',
                       ),
                       _ModeExplanation(
                         title: 'Deep Work',
-                        description: 'Mantén una sesión de foco con cuenta regresiva, sin descansos automáticos.',
+                        description:
+                            'Mantén una sesión de foco con cuenta regresiva, sin descansos automáticos.',
                       ),
                       _ModeExplanation(
                         title: 'Flow',
-                        description: 'Trabaja a tu ritmo y toma un descanso proporcional al tiempo de foco.',
+                        description:
+                            'Trabaja a tu ritmo y toma un descanso proporcional al tiempo de foco.',
                       ),
                     ],
                   ),
@@ -264,93 +264,27 @@ class _PomodoroViewState extends ConsumerState<PomodoroView> {
         _TimerCard(
           state: state,
           controller: controller,
-          note: _sessionNote.text.trim().isEmpty
-              ? null
-              : _sessionNote.text.trim(),
+          readNote: () {
+            final note = _sessionNote.text.trim();
+            return note.isEmpty ? null : note;
+          },
         ),
         const SizedBox(height: 16),
         _CategorySelector(state: state, controller: controller),
-        const SizedBox(height: 8),
-        _buildSessionComments(state.isRunning, state.categoryId, controller),
+        const SizedBox(height: 16),
+        _SessionComments(
+          note: _sessionNote,
+          saved: _savedComments,
+          isRunning: state.isRunning,
+          onSave: () => _saveCurrentComment(state.categoryId),
+          onSelect: (comment) => _selectComment(comment, controller),
+          onDelete: _deleteComment,
+        ),
         const SizedBox(height: 8),
         _TaskSelector(state: state, controller: controller),
         const SizedBox(height: 16),
         _StatsToday(),
         const SizedBox(height: 96),
-      ],
-    );
-  }
-
-  Widget _buildSessionComments(
-    bool isRunning,
-    String? categoryId,
-    PomodoroController controller,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    final categories =
-        ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _sessionNote,
-          enabled: !isRunning,
-          maxLines: 2,
-          decoration: InputDecoration(
-            labelText: 'Comentario de la sesión',
-            hintText: '¿En qué vas a trabajar?',
-            prefixIcon: const Icon(Icons.edit_note_outlined),
-            suffixIcon: IconButton(
-              tooltip: 'Guardar configuración para reutilizar',
-              onPressed: isRunning || _sessionNote.text.trim().isEmpty
-                  ? null
-                  : () => _saveCurrentComment(categoryId),
-              icon: const Icon(Icons.bookmark_add_outlined),
-            ),
-          ),
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: ExpansionTile(
-            leading: const Icon(Icons.bookmarks_outlined),
-            title: const Text('Configuraciones reutilizables'),
-            subtitle: Text(
-              _savedComments.isEmpty
-                  ? 'Guarda comentario y categoría para iniciar rápido'
-                  : '${_savedComments.length} guardado(s)',
-            ),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [
-              if (_savedComments.isEmpty)
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Aún no guardaste configuraciones.'),
-                )
-              else
-                for (final comment in _savedComments)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(comment.text),
-                    subtitle: Text(
-                      categories
-                              .where((item) => item.id == comment.categoryId)
-                              .firstOrNull
-                              ?.name ??
-                          'Sin categoría',
-                    ),
-                    onTap: isRunning
-                        ? null
-                        : () => _selectComment(comment, controller),
-                    trailing: IconButton(
-                      tooltip: 'Eliminar configuración',
-                      icon: Icon(Icons.delete_outline, color: scheme.error),
-                      onPressed: () => _deleteComment(comment),
-                    ),
-                  ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -385,11 +319,15 @@ class _ModeExplanation extends StatelessWidget {
 }
 
 class _TimerCard extends StatelessWidget {
-  const _TimerCard({required this.state, required this.controller, this.note});
+  const _TimerCard({
+    required this.state,
+    required this.controller,
+    required this.readNote,
+  });
 
   final PomodoroState state;
   final PomodoroController controller;
-  final String? note;
+  final String? Function() readNote;
 
   @override
   Widget build(BuildContext context) {
@@ -493,7 +431,7 @@ class _TimerCard extends StatelessWidget {
                     state.timeLeftSeconds < state.totalSeconds) ...[
                   FilledButton.icon(
                     onPressed: () {
-                      controller.setEntryNote(note);
+                      controller.setEntryNote(readNote());
                       controller.resume();
                     },
                     icon: const Icon(Icons.play_arrow),
@@ -518,8 +456,8 @@ class _TimerCard extends StatelessWidget {
                 ] else ...[
                   FilledButton.icon(
                     onPressed: () async {
-                      if (state.categoryId == null &&
-                          note?.trim().isNotEmpty != true) {
+                      final note = readNote();
+                      if (state.categoryId == null && note == null) {
                         final shouldStart = await showDialog<bool>(
                           context: context,
                           builder: (context) => AlertDialog(
@@ -776,19 +714,112 @@ class _CategorySelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categories =
         ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
-    return DropdownButtonFormField<String?>(
-      initialValue: state.categoryId,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Actividad'),
-      items: [
-        const DropdownMenuItem(value: null, child: Text('Sin categoría')),
-        for (final category in categories)
-          DropdownMenuItem(
-            value: category.id,
-            child: Text(category.name, overflow: TextOverflow.ellipsis),
-          ),
-      ],
+    return FocusCategoryPicker(
+      label: 'Actividad',
+      categories: categories,
+      value: state.categoryId,
       onChanged: controller.setCategory,
+    );
+  }
+}
+
+typedef _SavedComment = ({String text, String? categoryId});
+
+class _SessionComments extends ConsumerWidget {
+  const _SessionComments({
+    required this.note,
+    required this.saved,
+    required this.isRunning,
+    required this.onSave,
+    required this.onSelect,
+    required this.onDelete,
+  });
+
+  final TextEditingController note;
+  final List<_SavedComment> saved;
+  final bool isRunning;
+  final VoidCallback onSave;
+  final ValueChanged<_SavedComment> onSelect;
+  final ValueChanged<_SavedComment> onDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final categories =
+        ref.watch(globalCategoriesProvider).valueOrNull ?? const <Category>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FocusCommentField(
+          controller: note,
+          label: 'Comentario de la sesión',
+          hint: '¿En qué vas a trabajar?',
+          enabled: !isRunning,
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: note,
+            builder: (context, value, _) => TextButton.icon(
+              onPressed: isRunning || value.text.trim().isEmpty ? null : onSave,
+              icon: const ExcludeSemantics(
+                child: Icon(Icons.bookmark_add_outlined),
+              ),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              label: const Text('Guardar para reutilizar'),
+            ),
+          ),
+        ),
+        const Divider(),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(
+            'Comentarios guardados',
+            style: theme.textTheme.titleSmall,
+          ),
+          subtitle: Text(switch (saved.length) {
+            0 => 'Reutiliza un comentario y su categoría',
+            1 => '1 comentario',
+            final count => '$count comentarios',
+          }),
+          children: [
+            if (saved.isEmpty)
+              const Padding(
+                padding: EdgeInsetsDirectional.only(bottom: 12),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('Aún no hay comentarios guardados.'),
+                ),
+              ),
+            for (final comment in saved)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(comment.text),
+                subtitle: Text(
+                  categories
+                          .where(
+                            (category) => category.id == comment.categoryId,
+                          )
+                          .firstOrNull
+                          ?.name ??
+                      'Sin categoría',
+                ),
+                onTap: isRunning ? null : () => onSelect(comment),
+                trailing: IconButton(
+                  tooltip: 'Eliminar comentario guardado',
+                  icon: ExcludeSemantics(
+                    child: Icon(
+                      Icons.delete_outline,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                  onPressed: () => onDelete(comment),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

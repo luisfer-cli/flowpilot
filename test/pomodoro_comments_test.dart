@@ -82,13 +82,26 @@ void main() {
     await tester.pumpAndSettle();
     final commentField = find.byType(TextField).first;
     await tester.enterText(commentField, 'Repasar capítulo 3');
-    await tester.tap(find.byTooltip('Guardar configuración para reutilizar'));
+    await tester.pump();
+    final save = find.widgetWithText(TextButton, 'Guardar para reutilizar');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Configuraciones reutilizables'));
+    final savedSection = find.widgetWithText(
+      ExpansionTile,
+      'Comentarios guardados',
+    );
+    await tester.ensureVisible(savedSection);
+    await tester.tap(find.text('Comentarios guardados'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Repasar capítulo 3'), findsOneWidget);
-    await tester.tap(find.text('Repasar capítulo 3'));
+    final savedComment = find.descendant(
+      of: savedSection,
+      matching: find.text('Repasar capítulo 3'),
+    );
+    expect(savedComment, findsOneWidget);
+    await tester.ensureVisible(savedComment);
+    await tester.tap(savedComment);
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(commentField).controller?.text,
